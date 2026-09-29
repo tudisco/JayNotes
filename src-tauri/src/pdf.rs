@@ -124,15 +124,19 @@ where
 /// Exports the note at `rel_path` to a PDF the user chooses via a native save
 /// dialog (defaulting to `<title>.pdf`). Returns the written path, or an empty
 /// string when the user cancels the dialog.
+///
+/// All reads (the note and any embedded images) go through the active
+/// [`crate::providers::VaultHandle`], so export works identically for plain
+/// and encrypted vaults — images are materialized into a temp dir for the
+/// Typst compiler, which only reads real files.
 #[tauri::command]
-pub async fn export_note_pdf(app: tauri::AppHandle, rel_path: String) -> Result<String, String> {
-    let root = crate::vault::vault_root(&app)?;
-    let note_path = crate::vault::safe_join(&root, &rel_path)?;
-    if !note_path.is_file() {
-        return Err(format!("Note does not exist: {rel_path}"));
-    }
-    let raw = fs::read_to_string(&note_path)
-        .map_err(|e| format!("Could not read note '{rel_path}': {e}"))?;
+pub async fn export_note_pdf(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::index::AppState>,
+    rel_path: String,
+) -> Result<String, String> {
+    let st = state.inner();
+    let raw = crate::vault::with_active(st, |h| h.read_note(&rel_path))?;
     let title = note_title(&rel_path);
     let markup = render_note_typst(&title, &raw);
 
@@ -150,9 +154,58 @@ pub async fn export_note_pdf(app: tauri::AppHandle, rel_path: String) -> Result<
         None => return Ok(String::new()),
     };
 
-    let (pdf, _pages) = markup_to_pdf(&root, &markup)?;
+    // Stage embedded images where the compiler can read them. A missing image
+    // is simply not staged — the compile then fails with Typst's own
+    // file-not-found diagnostic, same as the old direct-from-disk behavior.
+    let staging = std::env::temp_dir().join(format!(
+        "jaynotes-pdf-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    fs::create_dir_all(&staging).map_err(|e| format!("Could not stage export: {e}"))?;
+    for rel in collect_image_rels(&raw) {
+        let Ok(bytes) = crate::vault::with_active(st, |h| h.read_attachment(&rel)) else {
+            continue;
+        };
+        let Ok(path) = crate::vault::safe_join(&staging, &rel) else {
+            continue;
+        };
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(&path, &bytes);
+    }
+
+    let result = markup_to_pdf(&staging, &markup);
+    let _ = fs::remove_dir_all(&staging);
+    let (pdf, _pages) = result?;
     fs::write(&dest, &pdf).map_err(|e| format!("Could not write PDF: {e}"))?;
     Ok(dest.to_string_lossy().into_owned())
+}
+
+/// The vault-relative paths of all embeddable images in a note's markdown,
+/// mirroring exactly what [`emit_image`] turns into `#image(...)` calls.
+fn collect_image_rels(contents: &str) -> Vec<String> {
+    let (_, body) = strip_frontmatter(contents);
+    let arena = Arena::new();
+    let mut options = Options::default();
+    options.extension.strikethrough = true;
+    options.extension.table = true;
+    options.extension.autolink = true;
+    options.extension.tasklist = true;
+    let root = parse_document(&arena, body, &options);
+    let mut rels = Vec::new();
+    for node in root.descendants() {
+        if let NodeValue::Image(link) = &node.data.borrow().value {
+            if is_embeddable(&link.url) {
+                rels.push(clean_rel(&link.url));
+            }
+        }
+    }
+    rels
 }
 
 /// The note's display title: its filename with any `.md` extension removed.
@@ -710,6 +763,19 @@ ls -la
         // Table and task list mapped to Typst functions.
         assert!(markup.contains("#table(columns: 2"));
         assert!(markup.contains("[x] "));
+    }
+
+    #[test]
+    fn collect_image_rels_finds_only_embeddable_images() {
+        let md = "---\ntags: [x]\n---\n\
+            ![a](attachments/pic%20one.png)\n\
+            ![b](./sub/two.jpg)\n\
+            ![remote](https://x.com/a.png)\n\
+            ![abs](/etc/passwd)\n";
+        assert_eq!(
+            collect_image_rels(md),
+            vec!["attachments/pic one.png", "sub/two.jpg"]
+        );
     }
 
     #[test]

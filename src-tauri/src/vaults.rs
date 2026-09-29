@@ -229,6 +229,63 @@ pub async fn list_vaults(
     })
 }
 
+/// The 8-byte magic header every rclone-crypt content file starts with.
+const RCLONE_MAGIC: &[u8; 8] = b"RCLONE\x00\x00";
+
+/// Detects the kind of an existing folder being added as a vault. An
+/// encrypted-files vault is recognized by the `.jaynotes-check` probe its
+/// provider seeds at creation and re-establishes on every unlock, or — for a
+/// vault created purely by rclone/Syncthing that JayNotes has never opened —
+/// by any file carrying the rclone-crypt content magic. Anything else is a
+/// plain vault. Deliberately not feature-gated: a build without the provider
+/// still records the true kind, so the vault shows as Unsupported instead of
+/// rendering ciphertext as plain notes.
+fn detect_existing_kind(dir: &Path) -> VaultKind {
+    if dir.join(".jaynotes-check").is_file() || contains_rclone_ciphertext(dir, &mut 64) {
+        VaultKind::EncryptedFiles
+    } else {
+        VaultKind::Plain
+    }
+}
+
+/// Depth-first scan for a file starting with [`RCLONE_MAGIC`], examining at
+/// most `budget` files/dirs so adding a huge plain vault stays instant.
+/// Dot-entries are skipped (probe aside, backing entries are never dot-named).
+fn contains_rclone_ciphertext(dir: &Path, budget: &mut usize) -> bool {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(_) => return false,
+    };
+    for entry in entries.flatten() {
+        if *budget == 0 {
+            return false;
+        }
+        *budget -= 1;
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            if contains_rclone_ciphertext(&path, budget) {
+                return true;
+            }
+        } else if let Ok(bytes) = read_first_bytes(&path, RCLONE_MAGIC.len()) {
+            if bytes == RCLONE_MAGIC {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Reads exactly the first `n` bytes of a file (errors if shorter).
+fn read_first_bytes(path: &Path, n: usize) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut buf = vec![0u8; n];
+    std::fs::File::open(path)?.read_exact(&mut buf)?;
+    Ok(buf)
+}
+
 /// Adds an existing folder as a new vault. Validates the directory exists and
 /// rejects duplicates by canonical path. The display name defaults to the
 /// folder basename, deduped ("Name 2") against existing vaults. Does not switch
@@ -254,12 +311,19 @@ pub async fn add_vault(app: tauri::AppHandle, path: String) -> Result<Vault, Str
         return Err(format!("That folder is already a vault: {}", existing.name));
     }
 
+    let kind = detect_existing_kind(dir);
+    let mut config = serde_json::Map::new();
+    if kind == VaultKind::EncryptedFiles {
+        // Same no-secrets marker create_encrypted_files_vault writes: the
+        // rclone KDF stores no salt of its own.
+        config.insert("kdf".into(), serde_json::Value::String("rclone".into()));
+    }
     let vault = Vault {
         id: new_id(),
         name: dedup_name(&basename_of(&canonical), &settings.vaults),
         path: canonical,
-        kind: VaultKind::Plain,
-        config: Default::default(),
+        kind,
+        config,
     };
     settings.vaults.push(vault.clone());
     save_settings(&app, &settings)?;
@@ -527,6 +591,38 @@ mod tests {
         assert_eq!(dedup_name("notes", &existing), "notes 2");
         // Skips a taken suffix.
         assert_eq!(dedup_name("Work", &existing), "Work"); // "Work" itself is free
+    }
+
+    #[test]
+    fn detect_existing_kind_recognizes_encrypted_files_probe() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "jaynotes-detect-kind-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(detect_existing_kind(&dir), VaultKind::Plain);
+
+        // A plain vault with ordinary notes stays plain.
+        std::fs::write(dir.join("note.md"), b"# hello").unwrap();
+        assert_eq!(detect_existing_kind(&dir), VaultKind::Plain);
+
+        // A probe-less rclone vault (created externally) is detected by the
+        // content magic — even nested one level down.
+        let sub = dir.join("k9q2v7f3m1x8c5b0j6");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::remove_file(dir.join("note.md")).unwrap();
+        std::fs::write(sub.join("t4h8w2n6"), b"RCLONE\x00\x00rest-of-ciphertext").unwrap();
+        assert_eq!(detect_existing_kind(&dir), VaultKind::EncryptedFiles);
+
+        // The probe file alone is also sufficient.
+        std::fs::remove_dir_all(&sub).unwrap();
+        std::fs::write(dir.join(".jaynotes-check"), b"ciphertext").unwrap();
+        assert_eq!(detect_existing_kind(&dir), VaultKind::EncryptedFiles);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Emulates the prune step of `list_vaults` over injected statuses, so the
