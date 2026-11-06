@@ -19,7 +19,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode, MetadataKind, ModifyKind};
+use notify_debouncer_full::notify::{EventKind, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 use serde::Serialize;
 use tauri::Emitter;
@@ -58,8 +59,11 @@ pub fn start_watcher(
         None,
         move |result: DebounceEventResult| {
             if let Ok(events) = result {
-                let paths: Vec<PathBuf> =
-                    events.into_iter().flat_map(|e| e.event.paths.clone()).collect();
+                let paths: Vec<PathBuf> = events
+                    .into_iter()
+                    .filter(|e| is_content_event(&e.event.kind))
+                    .flat_map(|e| e.event.paths.clone())
+                    .collect();
                 process_batch(&app, &index, &recent, &vault_root, paths);
             }
         },
@@ -141,6 +145,20 @@ fn recently_written(recent: &RecentWrites, rel: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// False for events that don't change content. On Linux, notify's inotify
+/// backend reports opens/reads (`Access`) and atime bumps; letting those
+/// through makes the editor's own read of a note look like an external change,
+/// which reloads the editor, which reads again — an endless reload loop.
+fn is_content_event(kind: &EventKind) -> bool {
+    match kind {
+        // CLOSE_WRITE also arrives as an Access event, but it's a real write.
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        EventKind::Access(_) => false,
+        EventKind::Modify(ModifyKind::Metadata(MetadataKind::AccessTime)) => false,
+        _ => true,
+    }
+}
+
 fn is_markdown(path: &Path) -> bool {
     path.extension()
         .map(|e| e.eq_ignore_ascii_case("md"))
@@ -173,8 +191,11 @@ pub fn start_crypt_watcher(
         None,
         move |result: DebounceEventResult| {
             if let Ok(events) = result {
-                let paths: Vec<PathBuf> =
-                    events.into_iter().flat_map(|e| e.event.paths.clone()).collect();
+                let paths: Vec<PathBuf> = events
+                    .into_iter()
+                    .filter(|e| is_content_event(&e.event.kind))
+                    .flat_map(|e| e.event.paths.clone())
+                    .collect();
                 process_crypt_batch(&app, &index, &recent, &backing, &cipher, paths);
             }
         },
@@ -288,4 +309,20 @@ fn to_rel_string(root: &Path, abs: &Path) -> Option<String> {
             .collect::<Vec<_>>()
             .join("/"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notify_debouncer_full::notify::event::{CreateKind, DataChange};
+
+    #[test]
+    fn reads_are_not_content_events() {
+        assert!(!is_content_event(&EventKind::Access(AccessKind::Open(AccessMode::Any))));
+        assert!(!is_content_event(&EventKind::Access(AccessKind::Close(AccessMode::Read))));
+        assert!(!is_content_event(&EventKind::Modify(ModifyKind::Metadata(MetadataKind::AccessTime))));
+        assert!(is_content_event(&EventKind::Modify(ModifyKind::Data(DataChange::Any))));
+        assert!(is_content_event(&EventKind::Create(CreateKind::File)));
+        assert!(is_content_event(&EventKind::Access(AccessKind::Close(AccessMode::Write))));
+    }
 }
