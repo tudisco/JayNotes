@@ -64,7 +64,7 @@ zeroize = { version = "1", optional = true }
 # M15 encrypted-files: the user's rclone-compatible crypt library (path dep;
 # absolute path is acceptable for this personal build). Optional — pulled in only
 # by the provider-encrypted-files feature.
-rclone-crypt = { path = "/Volumes/WorkDrive/Hot/Jason3/RcloneCryptRustLib/crates/rclone-crypt", optional = true }
+rclone-crypt = { path = "../../RcloneCryptRustLib/crates/rclone-crypt", optional = true }
 notify-debouncer-full = "0.7.0"
 serde_yaml = "0.9.34"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream", "http2"] }

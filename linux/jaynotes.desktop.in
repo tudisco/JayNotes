@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=JayNotes
+GenericName=Markdown Notes
+Comment=Obsidian-style markdown notes with local, encrypted and hosted vaults
+Exec=@EXEC@
+Icon=jaynotes
+Terminal=false
+Categories=Office;TextEditor;
+Keywords=notes;markdown;notebook;vault;wiki;
+StartupNotify=true
+StartupWMClass=jaynotes

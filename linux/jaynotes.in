@@ -1,0 +1,15 @@
+#!/bin/sh
+# JayNotes launcher wrapper.
+#
+# WebKitGTK's DMA-BUF renderer aborts with "Error 71 (Protocol error)
+# dispatching to Wayland display" on this compositor/driver combination, so the
+# app never opens a window. Opting out of that renderer is the standard fix and
+# costs nothing noticeable for a notes app.
+#
+# Override at any time:  WEBKIT_DISABLE_DMABUF_RENDERER=0 jaynotes
+if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER}" ]; then
+  WEBKIT_DISABLE_DMABUF_RENDERER=1
+  export WEBKIT_DISABLE_DMABUF_RENDERER
+fi
+
+exec "@REALBIN@" "$@"

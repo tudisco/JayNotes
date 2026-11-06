@@ -1,0 +1,74 @@
+# Maintainer: Jason Tudisco <tudisco@tudisco.biz>
+#
+# Builds JayNotes from the working tree this PKGBUILD sits in, so pacman owns
+# the install and `pacman -R jaynotes` removes it cleanly.
+#
+#   cd linux && makepkg -si
+#
+# Note: this deliberately builds in-place ($_srcroot) rather than copying a
+# tarball into $srcdir. The crate has a path dependency on a sibling
+# RcloneCryptRustLib checkout, and the shared target/ dir keeps rebuilds
+# incremental instead of recompiling typst + SQLCipher from scratch each time.
+
+pkgname=jaynotes
+pkgver=0.4.4
+pkgrel=1
+pkgdesc="Obsidian-style markdown notes desktop app (Tauri + SvelteKit)"
+arch=('x86_64')
+url="https://github.com/jasontudisco/jaynotes"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3' 'glibc' 'gcc-libs')
+makedepends=('rust' 'cargo' 'nodejs' 'npm' 'pkgconf' 'patchelf')
+options=('!lto')
+source=()
+
+_srcroot="${startdir%/linux}"
+
+pkgver() {
+  # keep the package version pinned to package.json
+  node -p "require('$_srcroot/package.json').version" 2>/dev/null || echo "$pkgver"
+}
+
+prepare() {
+  cd "$_srcroot"
+  # node_modules may carry native binaries from another platform (macOS);
+  # reinstall when the linux Tauri CLI isn't present.
+  if [[ ! -d node_modules/@tauri-apps/cli-linux-x64-gnu ]]; then
+    npm ci
+  fi
+}
+
+build() {
+  cd "$_srcroot"
+  npm run tauri build -- --no-bundle
+}
+
+package() {
+  cd "$_srcroot"
+
+  # Real binary lives out of $PATH; the shim in /usr/bin owns the name so that
+  # the Wayland app_id / WM_CLASS stays "jaynotes" and matches StartupWMClass.
+  install -Dm755 "src-tauri/target/release/jaynotes" "$pkgdir/usr/lib/jaynotes/jaynotes"
+  sed -e 's|@REALBIN@|/usr/lib/jaynotes/jaynotes|' linux/jaynotes.in \
+      > "$srcdir/jaynotes"
+  install -Dm755 "$srcdir/jaynotes" "$pkgdir/usr/bin/jaynotes"
+
+  local size src
+  for size in 32x32:32x32.png \
+              64x64:64x64.png \
+              128x128:128x128.png \
+              256x256:128x128@2x.png \
+              512x512:icon.png; do
+    src="src-tauri/icons/${size#*:}"
+    [[ -f $src ]] || continue
+    install -Dm644 "$src" "$pkgdir/usr/share/icons/hicolor/${size%%:*}/apps/jaynotes.png"
+  done
+
+  sed -e 's|@EXEC@|/usr/bin/jaynotes|' -e 's|@WMCLASS@|jaynotes|' \
+      linux/jaynotes.desktop.in \
+      > "$srcdir/jaynotes.desktop"
+  install -Dm644 "$srcdir/jaynotes.desktop" \
+      "$pkgdir/usr/share/applications/jaynotes.desktop"
+
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
