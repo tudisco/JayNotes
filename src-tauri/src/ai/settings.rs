@@ -26,6 +26,8 @@ pub struct AiSettings {
     pub api_key: String,
     #[serde(default)]
     pub model: String,
+    #[serde(default)]
+    pub vision_model: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f32>,
 }
@@ -38,6 +40,8 @@ pub struct AiSettingsMasked {
     pub preset: String,
     pub base_url: String,
     pub model: String,
+    #[serde(default)]
+    pub vision_model: String,
     pub temperature: Option<f32>,
     pub api_key_set: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -56,6 +60,7 @@ impl AiSettings {
             preset: self.preset.clone(),
             base_url: self.base_url.clone(),
             model: self.model.clone(),
+            vision_model: self.vision_model.clone(),
             temperature: self.temperature,
             api_key_set: !key.is_empty(),
             api_key_last4: last4,
@@ -111,6 +116,7 @@ pub async fn set_ai_settings(
     api_key: String,
     model: String,
     temperature: Option<f32>,
+    vision_model: Option<String>,
 ) -> Result<(), String> {
     let existing = load(&app)?;
     let api_key = resolve_api_key(api_key, existing.api_key);
@@ -121,6 +127,7 @@ pub async fn set_ai_settings(
             base_url,
             api_key,
             model,
+            vision_model: vision_model.unwrap_or_default().trim().to_string(),
             temperature,
         },
     )

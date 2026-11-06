@@ -6,6 +6,7 @@
   provider. Save persists through `set_ai_settings` and refreshes the masked view.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { aiSettings, loadAiSettings } from "$lib/stores/chat";
 
@@ -22,6 +23,7 @@
   let baseUrl = $state("");
   let apiKey = $state("");
   let model = $state("");
+  let visionModel = $state("");
   let temperature = $state("");
   let apiKeySet = $state(false);
   let apiKeyLast4 = $state<string | undefined>(undefined);
@@ -44,12 +46,19 @@
       void loadAiSettings();
       return;
     }
-    preset = s.preset || "openai";
-    baseUrl = s.baseUrl || PRESETS[preset] || "";
-    model = s.model || "";
-    temperature = s.temperature != null ? String(s.temperature) : "";
-    apiKeySet = s.apiKeySet;
-    apiKeyLast4 = s.apiKeyLast4;
+    // untrack: only $aiSettings should re-run this. Reading form state here
+    // (e.g. PRESETS[preset] when no base URL is stored yet) would subscribe to
+    // it, and every Provider change would snap straight back to the stored one.
+    untrack(() => {
+      const p = s.preset || "openai";
+      preset = p;
+      baseUrl = s.baseUrl || PRESETS[p] || "";
+      model = s.model || "";
+      visionModel = s.visionModel || "";
+      temperature = s.temperature != null ? String(s.temperature) : "";
+      apiKeySet = s.apiKeySet;
+      apiKeyLast4 = s.apiKeyLast4;
+    });
   });
 
   function onPresetChange(): void {
@@ -93,6 +102,7 @@
         baseUrl: baseUrl.trim(),
         apiKey, // empty keeps the stored key
         model: model.trim(),
+        visionModel: visionModel.trim(),
         temperature: parsed,
       });
       apiKey = "";
@@ -174,6 +184,13 @@
   {:else if models.length > 0}
     <p class="field-hint">{models.length} model(s) available.</p>
   {/if}
+
+  <div class="row">
+    <label for="ai-vision">Image-reading model</label>
+    <input id="ai-vision" type="text" list="ai-model-list" spellcheck="false"
+      placeholder="Vision model ID (blank = chat model)" bind:value={visionModel} />
+    <p class="field-hint">Choose an image-capable model, such as Qwen VL. Uses the same provider and API key. Requested note images are sent to this model; extracted data returns to the assistant.</p>
+  </div>
 
   <div class="row">
     <label for="ai-temp">Temperature <span class="muted">(0–2, blank = default)</span></label>

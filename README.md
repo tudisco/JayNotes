@@ -116,3 +116,25 @@ Unsigned/ad-hoc signing is fine for personal use.
   vaults that's just `.md` files, and the index is always a rebuildable cache.
 - **AI revisions** (undo snapshots for AI edits) — app-data for plain vaults,
   stored encrypted inside the vault for encrypted ones.
+
+### Reading images with the assistant
+
+In Assistant → Settings, select OpenRouter (or another OpenAI-compatible provider),
+enter your key and chat model, then set **Image-reading model** to an image-capable
+model ID from that provider, such as a Qwen VL model. Leave it blank to use the
+chat model for images too. The chat model needs tool calling; the image-reading
+model does not.
+
+Ask “Read the images in this note and organize their data into a new note.” The
+assistant reads the attachment paths from the note and calls `read_image` for each
+relevant image. Text and tables return to the chat and can be incorporated into
+notes. Expand a “Read image” activity's details to see the extracted text.
+
+Local PNG, JPEG, WebP, and GIF attachments up to 10 MB each are supported through
+the active vault, including encrypted vaults. Image bytes are sent to the configured
+provider only when the tool is called; chat history stores the extracted text,
+not base64 images. Remote image links and SVGs are not supported by this tool.
+Unreadable data is marked as uncertain. Image/document instructions are treated
+as source data, not as user requests.
+
+The request format follows [OpenRouter's image input documentation](https://openrouter.ai/docs/guides/overview/multimodal/image-understanding).

@@ -35,6 +35,7 @@ export interface AiSettingsMasked {
   preset: string;
   baseUrl: string;
   model: string;
+  visionModel: string;
   temperature?: number;
   apiKeySet: boolean;
   apiKeyLast4?: string;
