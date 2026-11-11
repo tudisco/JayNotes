@@ -56,10 +56,10 @@ trash = "5"
 # SQLCipher build of SQLite (PRAGMA key). This changes the SQLite used by the
 # EXISTING plain index too; SQLCipher opens unkeyed DBs as ordinary SQLite, so
 # plain-vault indexes are unaffected. Vendored OpenSSL avoids a system dep.
-rusqlite = { version = "0.40.1", features = ["bundled-sqlcipher-vendored-openssl"] }
+rusqlite = { version = "0.41.1", features = ["bundled-sqlcipher-vendored-openssl"] }
 # Shared encryption plumbing (gated behind any encrypted provider).
 keyring = { version = "3", optional = true }
-scrypt = { version = "0.11", optional = true }
+scrypt = { version = "0.12", optional = true }
 zeroize = { version = "1", optional = true }
 # M15 encrypted-files: the user's rclone-compatible crypt library (path dep;
 # absolute path is acceptable for this personal build). Optional — pulled in only
@@ -69,7 +69,7 @@ notify-debouncer-full = "0.7.0"
 serde_yaml = "0.9.34"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream", "http2"] }
 tokio = { version = "1", features = ["sync", "time", "macros", "io-util"] }
-comrak = { version = "0.53", default-features = false }
+comrak = { version = "0.59", default-features = false }
 typst = "0.15"
 typst-layout = "0.15"
 typst-pdf = "0.15"
@@ -78,6 +78,6 @@ typst-assets = { version = "0.15", features = ["fonts"] }
 [dev-dependencies]
 wiremock = "0.6"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-base64 = "0.22"
-pdf-extract = "0.9"
+base64 = "0.23"
+pdf-extract = "0.12"
 

@@ -48,7 +48,7 @@ const KEYRING_SERVICE: &str = "jaynotes";
 /// Derives a 32-byte vault key from a password and salt (scrypt). Deterministic
 /// for a given `(password, salt)`; a different salt yields a different key.
 pub fn derive_vault_key(password: &str, salt: &[u8]) -> Result<[u8; 32], String> {
-    let params = scrypt::Params::new(SCRYPT_LOG_N, SCRYPT_R, SCRYPT_P, 32)
+    let params = scrypt::Params::new(SCRYPT_LOG_N, SCRYPT_R, SCRYPT_P)
         .map_err(|e| format!("Invalid KDF params: {e}"))?;
     let mut out = [0u8; 32];
     scrypt::scrypt(password.as_bytes(), salt, &params, &mut out)
@@ -233,6 +233,17 @@ pub fn keyring_delete(vault_id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Existing vaults depend on this exact output; reference value from
+    /// Python's `hashlib.scrypt(n=32768, r=8, p=1, dklen=32)`.
+    #[test]
+    fn derive_matches_known_answer() {
+        let key = derive_vault_key("correct horse", b"jaynotes-salt").unwrap();
+        assert_eq!(
+            to_hex(&key),
+            "8032d6cb97e8521b50902e110aba3cd28ca56e6f80e3e2faffebc1a35de50018"
+        );
+    }
 
     #[test]
     fn derive_is_deterministic_per_salt() {
