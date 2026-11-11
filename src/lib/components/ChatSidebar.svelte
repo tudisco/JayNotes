@@ -8,8 +8,8 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { chatOpen, toggleChat } from "$lib/stores/ui";
-  import { selected } from "$lib/stores/vault";
+  import { chatOpen, toggleChat } from "#lib/stores/ui.ts";
+  import { selected } from "#lib/stores/vault.ts";
   import {
     aiSettings,
     chatMessages,
@@ -21,7 +21,7 @@
     newChat,
     sendMessage,
     QUICK_ACTIONS,
-  } from "$lib/stores/chat";
+  } from "#lib/stores/chat.ts";
   import MarkdownView from "./chat/MarkdownView.svelte";
   import ThinkingBlock from "./chat/ThinkingBlock.svelte";
   import ToolChip from "./chat/ToolChip.svelte";

@@ -10,7 +10,7 @@
     vaultError,
     activeCapabilities,
     type TreeNode,
-  } from "$lib/stores/vault";
+  } from "#lib/stores/vault.ts";
 
   // Capability-gated: a database vault has no on-disk file to reveal.
   let canReveal = $derived($activeCapabilities?.revealInFinder ?? true);

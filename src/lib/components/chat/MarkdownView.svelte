@@ -6,8 +6,8 @@
   After each render a small copy button is grafted onto every code block.
 -->
 <script lang="ts">
-  import { renderMarkdown } from "$lib/utils/markdown";
-  import { openNoteLink } from "$lib/stores/chat";
+  import { renderMarkdown } from "#lib/utils/markdown.ts";
+  import { openNoteLink } from "#lib/stores/chat.ts";
 
   let { source }: { source: string } = $props();
 

@@ -15,16 +15,16 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { invoke } from "@tauri-apps/api/core";
-  import { themeMode, cycleTheme, type ThemeMode } from "$lib/stores/theme";
-  import { editorWidth, toggleEditorWidth } from "$lib/stores/ui";
+  import { themeMode, cycleTheme, type ThemeMode } from "#lib/stores/theme.ts";
+  import { editorWidth, toggleEditorWidth } from "#lib/stores/ui.ts";
   import {
     vaultError,
     vaultPath,
     activeVault,
     vaultLocked,
     lockVault,
-  } from "$lib/stores/vault";
-  import { vaultSwitcherOpen } from "$lib/stores/ui";
+  } from "#lib/stores/vault.ts";
+  import { vaultSwitcherOpen } from "#lib/stores/ui.ts";
 
   const themeLabels: Record<ThemeMode, string> = {
     light: "Light",

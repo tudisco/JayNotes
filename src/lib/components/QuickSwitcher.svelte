@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { fuzzyScore } from "$lib/utils/fuzzy";
-  import { listNotes, type NoteRef } from "$lib/stores/search";
-  import { createNamedNote, selected, vaultError } from "$lib/stores/vault";
-  import { quickSwitcherOpen } from "$lib/stores/ui";
+  import { fuzzyScore } from "#lib/utils/fuzzy.ts";
+  import { listNotes, type NoteRef } from "#lib/stores/search.ts";
+  import { createNamedNote, selected, vaultError } from "#lib/stores/vault.ts";
+  import { quickSwitcherOpen } from "#lib/stores/ui.ts";
 
   const MAX_RESULTS = 50;
 

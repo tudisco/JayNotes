@@ -21,6 +21,7 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 - `pdf.rs` — markdown → comrak → Typst emitter → typst-pdf; fonts via typst-assets; `export_note_pdf`.
 
 ## Frontend (src/lib/)
+SvelteKit 3 / Vite 8: kit config lives in the `sveltekit({...})` plugin in `vite.config.js` (no svelte.config.js). Import lib code as `#lib/...` (package.json `imports`) with explicit extensions (`#lib/stores/vault.ts`); `$lib` is gone; use `$app/env` not `$app/environment`.
 - `stores/vault.ts` — vaults/activeVaultId/fileTree/selected/expanded; openContextMenu/renamingPath/commitRename/moveNote/deleteToTrash (bumps noteSaved); refreshTree.
 - `stores/indexEvents.ts` — `vaultChanged` (external changes via Rust event) + `noteSaved` (in-app saves; self-writes never emit vault-changed — subscribe to BOTH for live lists).
 - `stores/ui.ts` (sidebarMode files/search/tags, filesView tree/recent, quickSwitcherOpen, vaultSwitcherOpen), `stores/search.ts` (invoke wrappers), `stores/chat.ts` + `chatReducer.ts` (pure AiEvent→ChatEntry reducer, tested), `stores/editorBridge.ts` (flush registry + reload nonce).

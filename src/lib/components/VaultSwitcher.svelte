@@ -29,9 +29,9 @@
     createEncryptedFilesVault,
     type VaultInfo,
     type ProviderMeta,
-  } from "$lib/stores/vault";
-  import { vaultSwitcherOpen } from "$lib/stores/ui";
-  import { shortenPath } from "$lib/utils/path";
+  } from "#lib/stores/vault.ts";
+  import { vaultSwitcherOpen } from "#lib/stores/ui.ts";
+  import { shortenPath } from "#lib/utils/path.ts";
 
   // Inline edit/confirm sub-states, keyed by vault id.
   let renamingId = $state<string | null>(null);

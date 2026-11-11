@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { listNotes, type NoteRef } from "$lib/stores/search";
-  import { noteSaved, vaultChanged } from "$lib/stores/indexEvents";
+  import { listNotes, type NoteRef } from "#lib/stores/search.ts";
+  import { noteSaved, vaultChanged } from "#lib/stores/indexEvents.ts";
   import {
     commitRename,
     openContextMenu,
@@ -8,8 +8,8 @@
     selected,
     vaultError,
     type TreeNode,
-  } from "$lib/stores/vault";
-  import { relativeTime } from "$lib/utils/time";
+  } from "#lib/stores/vault.ts";
+  import { relativeTime } from "#lib/utils/time.ts";
 
   let notes = $state<NoteRef[]>([]);
   let loaded = $state(false);

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { listTags, notesByTag, type SearchHit, type TagCount } from "$lib/stores/search";
-  import { openContextMenu, selected, vaultError, type TreeNode } from "$lib/stores/vault";
-  import { noteSaved, vaultChanged } from "$lib/stores/indexEvents";
+  import { listTags, notesByTag, type SearchHit, type TagCount } from "#lib/stores/search.ts";
+  import { openContextMenu, selected, vaultError, type TreeNode } from "#lib/stores/vault.ts";
+  import { noteSaved, vaultChanged } from "#lib/stores/indexEvents.ts";
 
   let tags = $state<TagCount[]>([]);
   let loaded = $state(false);

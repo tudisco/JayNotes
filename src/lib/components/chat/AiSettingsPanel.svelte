@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { aiSettings, loadAiSettings } from "$lib/stores/chat";
+  import { aiSettings, loadAiSettings } from "#lib/stores/chat.ts";
 
   let { onClose }: { onClose: () => void } = $props();
 

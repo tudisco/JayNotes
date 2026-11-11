@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { searchNotes, type SearchHit } from "$lib/stores/search";
-  import { selected, vaultError } from "$lib/stores/vault";
-  import { vaultChanged } from "$lib/stores/indexEvents";
-  import { searchFocusNonce } from "$lib/stores/ui";
+  import { searchNotes, type SearchHit } from "#lib/stores/search.ts";
+  import { selected, vaultError } from "#lib/stores/vault.ts";
+  import { vaultChanged } from "#lib/stores/indexEvents.ts";
+  import { searchFocusNonce } from "#lib/stores/ui.ts";
 
   const DEBOUNCE_MS = 200;
 

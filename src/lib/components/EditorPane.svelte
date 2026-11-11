@@ -22,14 +22,14 @@
     listVaultFolders,
     unlockTransferDest,
     type VaultInfo,
-  } from "$lib/stores/vault";
-  import { collectFolderPaths } from "$lib/utils/path";
-  import { sidebarMode, filesView } from "$lib/stores/ui";
-  import { vaultChanged } from "$lib/stores/indexEvents";
+  } from "#lib/stores/vault.ts";
+  import { collectFolderPaths } from "#lib/utils/path.ts";
+  import { sidebarMode, filesView } from "#lib/stores/ui.ts";
+  import { vaultChanged } from "#lib/stores/indexEvents.ts";
   import {
     editorReloadNonce,
     registerEditorFlush,
-  } from "$lib/stores/editorBridge";
+  } from "#lib/stores/editorBridge.ts";
 
   let fileSelected = $derived($selected !== null && !$selected.isDir);
   let notePath = $derived(fileSelected ? ($selected as { path: string }).path : null);

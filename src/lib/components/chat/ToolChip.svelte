@@ -6,8 +6,8 @@
   `detail` (if any) expands on click; an undoable write offers a Revert link.
 -->
 <script lang="ts">
-  import type { ToolEntry } from "$lib/stores/chatReducer";
-  import { revert } from "$lib/stores/chat";
+  import type { ToolEntry } from "#lib/stores/chatReducer.ts";
+  import { revert } from "#lib/stores/chat.ts";
 
   let { entry }: { entry: ToolEntry } = $props();
 

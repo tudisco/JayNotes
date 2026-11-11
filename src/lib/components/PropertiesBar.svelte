@@ -15,7 +15,7 @@
      overwrite frontmatter we couldn't understand.
 -->
 <script lang="ts">
-  import { parseFrontmatter, serializeFrontmatter } from "$lib/utils/metadata";
+  import { parseFrontmatter, serializeFrontmatter } from "#lib/utils/metadata.ts";
 
   let {
     frontmatter,

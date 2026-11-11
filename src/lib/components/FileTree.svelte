@@ -10,7 +10,7 @@
     toggleDir,
     vaultError,
     type TreeNode,
-  } from "$lib/stores/vault";
+  } from "#lib/stores/vault.ts";
 
   let { nodes, depth = 0 }: { nodes: TreeNode[]; depth?: number } = $props();
 

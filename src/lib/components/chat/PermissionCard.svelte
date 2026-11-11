@@ -7,8 +7,8 @@
   Once answered, the card collapses to a one-line record of the decision.
 -->
 <script lang="ts">
-  import type { PermissionEntry } from "$lib/stores/chatReducer";
-  import { respondPermission } from "$lib/stores/chat";
+  import type { PermissionEntry } from "#lib/stores/chatReducer.ts";
+  import { respondPermission } from "#lib/stores/chat.ts";
 
   let { entry }: { entry: PermissionEntry } = $props();
 

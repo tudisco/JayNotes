@@ -34,15 +34,15 @@
   import type { Node as ProseNode, Schema } from "@milkdown/kit/prose/model";
   import { invoke, convertFileSrc } from "@tauri-apps/api/core";
   import { get } from "svelte/store";
-  import { vaultPath, vaultError, activeVault } from "$lib/stores/vault";
-  import { notifyNoteSaved } from "$lib/stores/indexEvents";
-  import { isRelativeUrl } from "$lib/utils/url";
+  import { vaultPath, vaultError, activeVault } from "#lib/stores/vault.ts";
+  import { notifyNoteSaved } from "#lib/stores/indexEvents.ts";
+  import { isRelativeUrl } from "#lib/utils/url.ts";
   import {
     MAX_TEXT_FILE_BYTES,
     decodeTextFile,
     languageForFilename,
     normalizeText,
-  } from "$lib/utils/textFile";
+  } from "#lib/utils/textFile.ts";
 
   /** A `[[...]]` run that stays on one line and holds no brackets itself. */
   const WIKILINK_RE = /\[\[[^[\]\n]+?\]\]/g;
@@ -321,8 +321,8 @@
     writeNote,
     selected,
     ensureVisible,
-  } from "$lib/stores/vault";
-  import { joinFrontmatter, splitFrontmatter } from "$lib/utils/frontmatter";
+  } from "#lib/stores/vault.ts";
+  import { joinFrontmatter, splitFrontmatter } from "#lib/utils/frontmatter.ts";
 
   let {
     path,

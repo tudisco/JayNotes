@@ -1,19 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { get } from "svelte/store";
-  import Sidebar from "$lib/components/Sidebar.svelte";
-  import EditorPane from "$lib/components/EditorPane.svelte";
-  import QuickSwitcher from "$lib/components/QuickSwitcher.svelte";
-  import ChatSidebar from "$lib/components/ChatSidebar.svelte";
-  import { initVault, newNote, vaultError, vaultPath } from "$lib/stores/vault";
-  import { initIndexEvents } from "$lib/stores/indexEvents";
-  import { initAiOpenNote } from "$lib/stores/chat";
+  import Sidebar from "#lib/components/Sidebar.svelte";
+  import EditorPane from "#lib/components/EditorPane.svelte";
+  import QuickSwitcher from "#lib/components/QuickSwitcher.svelte";
+  import ChatSidebar from "#lib/components/ChatSidebar.svelte";
+  import { initVault, newNote, vaultError, vaultPath } from "#lib/stores/vault.ts";
+  import { initIndexEvents } from "#lib/stores/indexEvents.ts";
+  import { initAiOpenNote } from "#lib/stores/chat.ts";
   import {
     quickSwitcherOpen,
     searchFocusNonce,
     sidebarMode,
     toggleChat,
-  } from "$lib/stores/ui";
+  } from "#lib/stores/ui.ts";
 
   onMount(() => {
     initVault();

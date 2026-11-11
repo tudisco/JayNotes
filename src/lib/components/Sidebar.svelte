@@ -15,7 +15,7 @@
     vaultError,
     vaultLoading,
     vaultPath,
-  } from "$lib/stores/vault";
+  } from "#lib/stores/vault.ts";
   import FileTree from "./FileTree.svelte";
   import RecentList from "./RecentList.svelte";
   import ContextMenu from "./ContextMenu.svelte";
@@ -28,7 +28,7 @@
     searchFocusNonce,
     filesView,
     toggleFilesView,
-  } from "$lib/stores/ui";
+  } from "#lib/stores/ui.ts";
 
   function showFiles(): void {
     sidebarMode.set("files");
