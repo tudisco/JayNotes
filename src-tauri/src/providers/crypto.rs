@@ -245,6 +245,21 @@ mod tests {
         );
     }
 
+    /// Touches the real OS keyring, so opt-in: `cargo test -- --ignored keyring`.
+    /// Catches a build that silently falls back to keyring's in-memory mock.
+    #[test]
+    #[ignore]
+    fn keyring_roundtrip_hits_real_store() {
+        let id = format!("selftest-{}", std::process::id());
+        let key = [7u8; 32];
+        keyring_store(&id, &key).unwrap();
+        // A fresh Entry reads the store, not a cached credential.
+        let got = keyring_get(&id);
+        keyring_delete(&id);
+        assert_eq!(got, Some(key));
+        assert_eq!(keyring_get(&id), None, "delete must remove the entry");
+    }
+
     #[test]
     fn derive_is_deterministic_per_salt() {
         let salt = b"0123456789abcdef";

@@ -21,7 +21,7 @@ done
 
 # --- system libraries (Tauri v2 / webkitgtk) -------------------------------
 missing=()
-for pc in webkit2gtk-4.1 javascriptcoregtk-4.1 gtk+-3.0 libsoup-3.0; do
+for pc in webkit2gtk-4.1 javascriptcoregtk-4.1 gtk+-3.0 libsoup-3.0 dbus-1; do
   pkg-config --exists "$pc" 2>/dev/null || missing+=("$pc")
 done
 if (( ${#missing[@]} )); then

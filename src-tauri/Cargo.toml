@@ -58,7 +58,9 @@ trash = "5"
 # plain-vault indexes are unaffected. Vendored OpenSSL avoids a system dep.
 rusqlite = { version = "0.41.1", features = ["bundled-sqlcipher-vendored-openssl"] }
 # Shared encryption plumbing (gated behind any encrypted provider).
-keyring = { version = "3", optional = true }
+# Platform stores must be named explicitly: with no features keyring 3 silently
+# uses an in-memory mock, so "remember password" would not survive a restart.
+keyring = { version = "3", optional = true, features = ["apple-native", "windows-native", "linux-native-sync-persistent", "crypto-rust"] }
 scrypt = { version = "0.12", optional = true }
 zeroize = { version = "1", optional = true }
 # M15 encrypted-files: the user's rclone-compatible crypt library (path dep;
