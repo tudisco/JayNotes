@@ -1382,27 +1382,6 @@ pub(crate) fn open_unkeyed_index_for_key(
     Index::open(&db_path, &dir)
 }
 
-/// True if `rel` was registered as a self-write within the last 2 seconds (the
-/// same window the file watcher uses). Exposed for the tinylord SSE handler,
-/// which must suppress the server's echo of our own writes. Also prunes stale
-/// entries so the map cannot grow unbounded.
-#[cfg(feature = "provider-tinylord")]
-pub fn was_recently_written(
-    recent: &Arc<Mutex<HashMap<String, std::time::Instant>>>,
-    rel: &str,
-) -> bool {
-    use std::time::Duration;
-    let now = std::time::Instant::now();
-    let mut map = match recent.lock() {
-        Ok(m) => m,
-        Err(_) => return false,
-    };
-    map.retain(|_, t| now.duration_since(*t) < Duration::from_secs(5));
-    map.get(rel)
-        .map(|t| now.duration_since(*t) < Duration::from_secs(2))
-        .unwrap_or(false)
-}
-
 /// Opens the index for `vault_root`, starts a fresh file watcher, and kicks off
 /// a background full scan that emits `index-ready` when done. Any previous
 /// watcher is dropped (stopping it). Called on startup and on `set_vault`.

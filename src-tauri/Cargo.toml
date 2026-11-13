@@ -51,6 +51,7 @@ provider-encrypted-files = ["encryption", "dep:rclone-crypt"]
 # reactor and the background SSE tasks. `reqwest` (rustls+json+stream+http2) is
 # already an unconditional dependency of the crate, so nothing HTTP is gated here.
 provider-tinylord = [
+    "dep:diffy",
     "dep:keyring",
     "dep:zeroize",
     "tokio/rt-multi-thread",
@@ -88,6 +89,7 @@ typst = "0.15"
 typst-layout = "0.15"
 typst-pdf = "0.15"
 typst-assets = { version = "0.15", features = ["fonts"] }
+diffy = { version = "0.5.2", optional = true }
 
 [dev-dependencies]
 wiremock = "0.6"

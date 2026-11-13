@@ -44,14 +44,13 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const PAGE_SIZE: u32 = 500;
 
 /// A document as returned by TinyLord (the §7.4 envelope). `updated_at` /
-/// `created_at` are epoch **milliseconds** (`ids::now_ms`). There is no separate
-/// version/revision field, so multi-device concurrency is last-writer-wins.
+/// `created_at` are epoch **milliseconds**. `updated_at` strictly increases on
+/// every replace, so it doubles as the version sent in `If-Match`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DocEnvelope {
     pub id: String,
     #[allow(dead_code)]
     pub created_at: i64,
-    #[allow(dead_code)]
     pub updated_at: i64,
     pub doc: serde_json::Value,
 }
@@ -60,7 +59,6 @@ pub struct DocEnvelope {
 /// `doc` is present for insert/update, `null` for delete.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ChangeEvent {
-    pub seq: i64,
     #[allow(dead_code)]
     pub collection: String,
     pub op: String,
@@ -113,6 +111,24 @@ impl From<TinyError> for String {
     fn from(e: TinyError) -> String {
         e.user_message()
     }
+}
+
+/// Optimistic-concurrency guard for a PUT (TinyLord `If-Match` /
+/// `If-None-Match`).
+#[derive(Debug, Clone, Copy)]
+pub enum Guard {
+    /// Only if the server copy is still at this `updated_at`.
+    Match(i64),
+    /// Only if the id does not exist yet (create).
+    Absent,
+}
+
+/// Outcome of a guarded write: done, or refused because the server copy moved
+/// on (`Stale` carries the current document, `None` if it no longer exists).
+#[derive(Debug)]
+pub enum Guarded<T> {
+    Done(T),
+    Stale(Option<DocEnvelope>),
 }
 
 fn network(e: reqwest::Error) -> TinyError {
@@ -256,12 +272,26 @@ impl TinyClient {
         url: &str,
         body: Option<&serde_json::Value>,
     ) -> Result<reqwest::Response, TinyError> {
+        self.send_with(method, url, body, None).await
+    }
+
+    /// [`send`](Self::send) plus an optional extra header (the write guards).
+    async fn send_with(
+        &self,
+        method: Method,
+        url: &str,
+        body: Option<&serde_json::Value>,
+        extra: Option<(&str, String)>,
+    ) -> Result<reqwest::Response, TinyError> {
         let build = |access: &str| {
             let mut req = self
                 .http
                 .request(method.clone(), url)
                 .timeout(REQUEST_TIMEOUT)
                 .header(AUTHORIZATION, format!("Bearer {access}"));
+            if let Some((name, value)) = &extra {
+                req = req.header(*name, value);
+            }
             if let Some(b) = body {
                 req = req.json(b);
             }
@@ -288,46 +318,64 @@ impl TinyClient {
         )
     }
 
-    /// Creates a document, returning the server envelope (with its new id).
-    pub async fn create_doc(
-        &self,
-        coll: &str,
-        doc: &serde_json::Value,
-    ) -> Result<DocEnvelope, TinyError> {
-        let url = self.coll_url(coll, "/documents");
-        let resp = self.send(Method::POST, &url, Some(doc)).await?;
+    /// Fetches one document by id, `None` if it doesn't exist.
+    pub async fn get_doc(&self, coll: &str, id: &str) -> Result<Option<DocEnvelope>, TinyError> {
+        let url = self.coll_url(coll, &format!("/documents/{id}"));
+        let resp = self.send(Method::GET, &url, None).await?;
+        if resp.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
         if !resp.status().is_success() {
             return Err(api_error(resp).await);
         }
-        resp.json().await.map_err(network)
+        resp.json().await.map(Some).map_err(network)
     }
 
-    /// Replaces (upserts) the document at `id`.
-    pub async fn put_doc(
+    /// PUT with a concurrency guard. A `412` comes back as [`Guarded::Stale`].
+    pub async fn put_guarded(
         &self,
         coll: &str,
         id: &str,
         doc: &serde_json::Value,
-    ) -> Result<DocEnvelope, TinyError> {
+        guard: Guard,
+    ) -> Result<Guarded<DocEnvelope>, TinyError> {
         let url = self.coll_url(coll, &format!("/documents/{id}"));
-        let resp = self.send(Method::PUT, &url, Some(doc)).await?;
+        let header = match guard {
+            Guard::Match(v) => ("if-match", v.to_string()),
+            Guard::Absent => ("if-none-match", "*".to_string()),
+        };
+        let resp = self.send_with(Method::PUT, &url, Some(doc), Some(header)).await?;
+        if resp.status() == StatusCode::PRECONDITION_FAILED {
+            return Ok(Guarded::Stale(stale_current(resp).await));
+        }
         if !resp.status().is_success() {
             return Err(api_error(resp).await);
         }
-        resp.json().await.map_err(network)
+        resp.json().await.map(Guarded::Done).map_err(network)
     }
 
-    /// Deletes the document at `id`. Returns false if it didn't exist (404).
-    pub async fn delete_doc(&self, coll: &str, id: &str) -> Result<bool, TinyError> {
+    /// DELETE only if the server copy is still at `ver`. Already gone (404)
+    /// counts as done.
+    pub async fn delete_guarded(
+        &self,
+        coll: &str,
+        id: &str,
+        ver: i64,
+    ) -> Result<Guarded<()>, TinyError> {
         let url = self.coll_url(coll, &format!("/documents/{id}"));
-        let resp = self.send(Method::DELETE, &url, None).await?;
-        if resp.status() == StatusCode::NOT_FOUND {
-            return Ok(false);
+        let resp = self
+            .send_with(Method::DELETE, &url, None, Some(("if-match", ver.to_string())))
+            .await?;
+        match resp.status() {
+            StatusCode::PRECONDITION_FAILED => match stale_current(resp).await {
+                // A guarded delete of a missing document is also a 412.
+                None => Ok(Guarded::Done(())),
+                cur => Ok(Guarded::Stale(cur)),
+            },
+            StatusCode::NOT_FOUND => Ok(Guarded::Done(())),
+            s if s.is_success() => Ok(Guarded::Done(())),
+            _ => Err(api_error(resp).await),
         }
-        if !resp.status().is_success() {
-            return Err(api_error(resp).await);
-        }
-        Ok(true)
     }
 
     /// Fetches every document in `coll` (optionally filtered), following the
@@ -365,9 +413,9 @@ impl TinyClient {
     }
 
     /// Fetches every document in `coll` projected down to its `path` field —
-    /// used to seed the attachments map without transferring the (potentially
-    /// large) `bytes_b64` payloads. Returns `(id, path)` pairs.
-    pub async fn query_paths(&self, coll: &str) -> Result<Vec<(String, String)>, TinyError> {
+    /// enough to compare versions (`updated_at`) without transferring content
+    /// or attachment bytes. Returns envelopes whose `doc` is `{path}`.
+    pub async fn query_versions(&self, coll: &str) -> Result<Vec<DocEnvelope>, TinyError> {
         let mut out = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
@@ -382,28 +430,13 @@ impl TinyClient {
             }
             let page: QueryPage = resp.json().await.map_err(network)?;
             let n = page.items.len();
-            for env in page.items {
-                if let Some(p) = env.doc.get("path").and_then(|v| v.as_str()) {
-                    out.push((env.id, p.to_string()));
-                }
-            }
+            out.extend(page.items);
             match page.next_cursor {
                 Some(c) if n > 0 => cursor = Some(c),
                 _ => break,
             }
         }
         Ok(out)
-    }
-
-    /// Finds the single document whose `path` field equals `path`, if any.
-    pub async fn find_by_path(
-        &self,
-        coll: &str,
-        path: &str,
-    ) -> Result<Option<DocEnvelope>, TinyError> {
-        let filter = serde_json::json!({ "path": path });
-        let items = self.query_all(coll, Some(filter)).await?;
-        Ok(items.into_iter().next())
     }
 
     /// Best-effort: create a (non-unique) index on `$.path` for a collection so
@@ -479,6 +512,12 @@ async fn api_error(resp: reqwest::Response) -> TinyError {
         })
         .unwrap_or(text);
     TinyError::Api { status, message }
+}
+
+/// Reads `error.detail.current` from a 412 body: the server's current envelope.
+async fn stale_current(resp: reqwest::Response) -> Option<DocEnvelope> {
+    let body: serde_json::Value = resp.json().await.ok()?;
+    serde_json::from_value(body["error"]["detail"]["current"].clone()).ok()
 }
 
 /// Extracts a cookie value by name from a response's `Set-Cookie` headers.

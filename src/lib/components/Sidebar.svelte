@@ -11,6 +11,7 @@
     activeVaultOffline,
     hostedConnection,
     removedVaultNames,
+    signInAgain,
     switchVault,
     vaultError,
     vaultLoading,
@@ -103,10 +104,17 @@
     </div>
   {/if}
 
-  {#if $hostedConnection === "reconnecting" && $activeVault?.kind === "tinylord"}
+  {#if $hostedConnection !== "connected" && $activeVault?.kind === "tinylord"}
     <div class="reconnecting" role="status">
       <span class="reconnecting-dot" aria-hidden="true"></span>
-      Reconnecting to server…
+      {#if $hostedConnection === "offline"}
+        Offline — changes sync when the server is back
+      {:else}
+        Sync paused — the server rejected the saved password
+        <button type="button" class="signin-link" onclick={signInAgain}>
+          Sign in
+        </button>
+      {/if}
     </div>
   {/if}
 
@@ -360,8 +368,8 @@
     color: var(--text);
   }
 
-  /* Subtle "reconnecting" banner for a hosted (tinylord) vault whose realtime
-     stream dropped — the SSE loop is backing off and retrying. */
+  /* Subtle sync banner for a hosted (tinylord) vault: offline (retrying) or
+     waiting for the user to sign in again. Notes stay usable either way. */
   .reconnecting {
     display: flex;
     align-items: center;
@@ -373,6 +381,16 @@
     background-color: var(--bg-panel);
     font-size: 11px;
     color: var(--text-muted);
+  }
+
+  .signin-link {
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--accent);
+    cursor: pointer;
   }
 
   .reconnecting-dot {

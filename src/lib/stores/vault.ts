@@ -151,11 +151,13 @@ export const vaultLocked = writable(false);
 export const activeCapabilities = writable<Capabilities | null>(null);
 
 /**
- * Live connection state of a hosted (tinylord) vault's realtime streams:
- * "connected" (or not applicable) vs "reconnecting" (the SSE feed dropped and
- * is backing off). Drives the subtle banner over the file tree.
+ * Sync state of a hosted (tinylord) vault. The vault always works from its
+ * local copy; this only says whether changes are reaching the server:
+ * "connected" (or not applicable), "offline" (server unreachable, retrying),
+ * or "signin" (the server rejected the saved password). Drives the banner over
+ * the file tree.
  */
-export const hostedConnection = writable<"connected" | "reconnecting">(
+export const hostedConnection = writable<"connected" | "offline" | "signin">(
   "connected",
 );
 
@@ -185,15 +187,14 @@ export async function initVault(): Promise<void> {
 let hostedEventsBound = false;
 
 /**
- * Registers the hosted-vault (tinylord) event listeners once:
- * `tinylord-connection` flips the reconnecting banner, and
- * `tinylord-session-expired` re-locks the vault so the sign-in panel shows.
+ * Registers the hosted-vault (tinylord) event listener once:
+ * `tinylord-connection` drives the offline / sign-in banner.
  */
 async function initHostedEvents(): Promise<void> {
   if (hostedEventsBound) return;
   hostedEventsBound = true;
   const { listen } = await import("@tauri-apps/api/event");
-  await listen<{ vaultId: string; status: "connected" | "reconnecting" }>(
+  await listen<{ vaultId: string; status: "connected" | "offline" | "signin" }>(
     "tinylord-connection",
     (event) => {
       if (event.payload?.vaultId === get(activeVaultId)) {
@@ -201,16 +202,20 @@ async function initHostedEvents(): Promise<void> {
       }
     },
   );
-  await listen<{ vaultId: string }>("tinylord-session-expired", (event) => {
-    if (event.payload?.vaultId !== get(activeVaultId)) return;
-    // The server rejected our refresh — force the sign-in panel.
-    vaultLocked.set(true);
-    fileTree.set(null);
-    selected.set(null);
-    activeCapabilities.set(null);
-    hostedConnection.set("connected");
-    vaultError.set("Session expired — sign in again.");
-  });
+}
+
+/**
+ * Shows the sign-in panel for the active hosted vault after the server
+ * rejected its saved password. Signing in reopens it from the local copy;
+ * unsynced changes are kept and pushed once signed in.
+ */
+export function signInAgain(): void {
+  vaultLocked.set(true);
+  fileTree.set(null);
+  selected.set(null);
+  activeCapabilities.set(null);
+  hostedConnection.set("connected");
+  vaultError.set("Sign in again to resume syncing.");
 }
 
 /** Loads the compiled provider metadata for the vault-type picker. */
