@@ -70,7 +70,7 @@ impl AiSettings {
 
 /// Loads the persisted AI settings (defaults when unset). Also usable by the
 /// chat loop to build a client.
-pub fn load(app: &tauri::AppHandle) -> Result<AiSettings, String> {
+pub fn load(app: &crate::host::AppHandle) -> Result<AiSettings, String> {
     let settings = vault::load_settings(app)?;
     match settings.extra.get(AI_KEY) {
         Some(v) => serde_json::from_value(v.clone())
@@ -79,7 +79,7 @@ pub fn load(app: &tauri::AppHandle) -> Result<AiSettings, String> {
     }
 }
 
-fn store(app: &tauri::AppHandle, ai: &AiSettings) -> Result<(), String> {
+fn store(app: &crate::host::AppHandle, ai: &AiSettings) -> Result<(), String> {
     let mut settings = vault::load_settings(app)?;
     let value = serde_json::to_value(ai).map_err(|e| format!("Could not serialize AI settings: {e}"))?;
     settings.extra.insert(AI_KEY.to_string(), value);
@@ -101,16 +101,16 @@ fn resolve_api_key(incoming: String, existing: String) -> String {
 // ---------------------------------------------------------------------------
 
 /// Returns AI settings with the API key masked (never the raw secret).
-#[tauri::command]
-pub async fn get_ai_settings(app: tauri::AppHandle) -> Result<AiSettingsMasked, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn get_ai_settings(app: crate::host::AppHandle) -> Result<AiSettingsMasked, String> {
     Ok(load(&app)?.mask())
 }
 
 /// Persists AI settings. An empty `api_key` keeps the existing stored key
 /// (so the UI can save other fields without ever having read the secret back).
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn set_ai_settings(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     preset: String,
     base_url: String,
     api_key: String,
@@ -138,9 +138,9 @@ pub async fn set_ai_settings(
 /// The settings panel calls this before anything is saved, so the form's
 /// current values arrive as overrides: `base_url` (if non-empty) replaces the
 /// stored one, and `api_key` (if non-empty) replaces the stored key.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn list_ai_models(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     base_url: Option<String>,
     api_key: Option<String>,
 ) -> Result<Vec<String>, String> {

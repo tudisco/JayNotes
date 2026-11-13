@@ -52,7 +52,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::{Emitter, Manager};
+use crate::host::{Emitter, Manager};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 use zeroize::Zeroizing;
@@ -793,7 +793,7 @@ struct SessionExpiredPayload {
 /// single `tinylord-connection` transition (connected ↔ reconnecting) so the UI
 /// shows one banner regardless of which stream dropped.
 struct ConnReporter {
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     vault_id: String,
     down: AtomicUsize,
 }
@@ -837,7 +837,7 @@ struct SseCtx {
     maps: Arc<Mutex<Maps>>,
     index: Arc<Mutex<Option<Index>>>,
     recent: Arc<Mutex<HashMap<String, Instant>>>,
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     reporter: Arc<ConnReporter>,
     cancel: Arc<AtomicBool>,
 }
@@ -1060,7 +1060,7 @@ fn index_key(vault: &Vault, database: &str) -> String {
 /// handle (with its SSE tasks) as the active backend. On any failure the backend
 /// is left cleared (locked).
 fn open_and_activate(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     vault: &Vault,
     username: &str,
@@ -1233,7 +1233,7 @@ fn open_connect_only(
 /// later switches to this vault locally, [`open_and_activate`] does a full
 /// [`sync_all`] on open.
 pub fn open_secondary(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault: &Vault,
 ) -> Result<Box<dyn VaultHandle>, String> {
     let session = app.state::<TinyLordSessions>();
@@ -1285,7 +1285,7 @@ pub fn unlock_session_only(
 
 /// Attempts to open the vault silently from a remembered password (session or
 /// keyring). Never prompts. Returns true on success.
-pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> bool {
+pub fn auto_open(app: &crate::host::AppHandle, state: &AppState, vault: &Vault) -> bool {
     let session = app.state::<TinyLordSessions>();
     let username = vault
         .config
@@ -1309,7 +1309,7 @@ pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> boo
 /// the password is cached in the session and (if `remember`) the OS keyring.
 /// Called by the shared unlock command.
 pub fn unlock_with_login(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     session: &TinyLordSessions,
     vault: &Vault,
@@ -1333,11 +1333,11 @@ pub fn unlock_with_login(
 /// database + username; **no password** persisted in settings), connects it as
 /// active, and optionally remembers the password. On a failed connect the vault
 /// entry is rolled back so a broken vault never lingers.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_tinylord_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    session: tauri::State<'_, TinyLordSessions>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
+    session: crate::host::State<'_, TinyLordSessions>,
     name: String,
     url: String,
     database: String,

@@ -24,7 +24,7 @@
 
 use std::collections::HashMap;
 
-use tauri::Manager;
+use crate::host::Manager;
 
 use crate::index::AppState;
 use crate::vault::{load_settings, VaultKind};
@@ -33,8 +33,8 @@ use crate::vault::{load_settings, VaultKind};
 use crate::providers::crypto::{self, SecretsSession};
 
 /// True if `id` names a vault that needs unlocking and isn't currently unlocked.
-#[tauri::command]
-pub async fn vault_needs_unlock(app: tauri::AppHandle, id: String) -> Result<bool, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn vault_needs_unlock(app: crate::host::AppHandle, id: String) -> Result<bool, String> {
     let settings = load_settings(&app)?;
     let vault = match settings.vaults.iter().find(|v| v.id == id) {
         Some(v) => v,
@@ -58,10 +58,10 @@ pub async fn vault_needs_unlock(app: tauri::AppHandle, id: String) -> Result<boo
 /// Unlocks a vault with a password (+ provider-specific `extra` fields), opening
 /// it as the active backend. A wrong password / bad login errors. On success,
 /// optionally remembers the credential for silent future unlocks.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn unlock_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     id: String,
     password: String,
     extra: Option<HashMap<String, String>>,
@@ -125,10 +125,10 @@ pub async fn unlock_vault(
 
 /// Tries to unlock `id` silently from remembered credentials (no prompt).
 /// Returns true if the vault became active. Used right after switching to it.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn unlock_remembered(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     id: String,
 ) -> Result<bool, String> {
     let settings = load_settings(&app)?;
@@ -142,10 +142,10 @@ pub async fn unlock_remembered(
 /// Locks the active vault: clears the in-memory credential, drops the backend
 /// (the tinylord handle's `Drop` also stops its SSE tasks), the index, and the
 /// watcher, and forgets any remembered credential.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn lock_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     id: String,
 ) -> Result<(), String> {
     let settings = load_settings(&app)?;

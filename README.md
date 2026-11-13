@@ -19,7 +19,7 @@ Light and dark themes throughout.
 
 Non-plain vault types are compile-time **provider modules** behind Cargo
 features (`provider-encrypted-db`, `provider-encrypted-files`,
-`provider-tinylord`, all default-on). Build with `--no-default-features` plus
+`provider-tinylord`, all default-on). Build with `--no-default-features --features tauri-app` plus
 the features you want and the UI adapts automatically — omitted providers
 leave no trace.
 
@@ -75,14 +75,15 @@ Rust backend (from `src-tauri/`):
 ```sh
 cargo test
 cargo check --all-targets            # expect 0 warnings
-cargo check --no-default-features    # plain-only "public" build must stay clean
+cargo check --no-default-features --features tauri-app   # plain-only "public" build must stay clean
+cargo check --no-default-features --features ffi         # native C API build (JayNotesMac)
 ```
 
 > **Note for cloners:** the `provider-encrypted-files` feature currently
 > resolves [RcloneCryptRustLib](https://github.com/tudisco/RcloneCryptRustLib)
 > via a local path dependency. Either clone that repo and adjust the path in
 > `src-tauri/Cargo.toml`, or build without that feature:
-> `cargo build --no-default-features --features provider-encrypted-db,provider-tinylord`.
+> `cargo build --no-default-features --features tauri-app,provider-encrypted-db,provider-tinylord`.
 
 ## Build
 

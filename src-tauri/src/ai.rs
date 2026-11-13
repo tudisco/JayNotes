@@ -36,8 +36,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::ipc::Channel;
-use tauri::Manager;
+use crate::host::Channel;
+use crate::host::Manager;
 use tokio::sync::{oneshot, Notify};
 
 use client::{ApiMessage, ChatClient, StreamPiece};
@@ -65,7 +65,7 @@ fn active_is_encrypted(state: &AppState) -> bool {
 
 /// Builds the revision sink for the active vault: encrypted vaults keep undo
 /// snapshots inside the vault (`.revisions/`), plain vaults in app-data.
-fn build_revision_sink(app: &tauri::AppHandle, state: &AppState) -> Result<RevisionSink, String> {
+fn build_revision_sink(app: &crate::host::AppHandle, state: &AppState) -> Result<RevisionSink, String> {
     let _ = state; // used only by the encrypted branch below
     #[cfg(any(feature = "encryption", feature = "provider-tinylord"))]
     if active_is_encrypted(state) {
@@ -303,7 +303,7 @@ impl Drop for ActiveGuard<'_> {
 // Persistence
 // ---------------------------------------------------------------------------
 
-fn history_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn history_path(app: &crate::host::AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -311,7 +311,7 @@ fn history_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join(HISTORY_FILE))
 }
 
-fn save_history(app: &tauri::AppHandle, session: &ChatSession) -> Result<(), String> {
+fn save_history(app: &crate::host::AppHandle, session: &ChatSession) -> Result<(), String> {
     let path = history_path(app)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Could not create data dir: {e}"))?;
@@ -323,7 +323,7 @@ fn save_history(app: &tauri::AppHandle, session: &ChatSession) -> Result<(), Str
 
 /// Loads persisted chat history into managed state at startup. Best-effort:
 /// a missing or malformed file simply yields an empty session.
-pub fn load_history(app: &tauri::AppHandle, ai: &AppAiState) {
+pub fn load_history(app: &crate::host::AppHandle, ai: &AppAiState) {
     let Ok(path) = history_path(app) else { return };
     if let Ok(raw) = std::fs::read_to_string(&path) {
         if let Ok(session) = serde_json::from_str::<ChatSession>(&raw) {
@@ -333,7 +333,7 @@ pub fn load_history(app: &tauri::AppHandle, ai: &AppAiState) {
 }
 
 /// Per-vault revisions directory: `app_data_dir/ai-revisions/<vault-hash>`.
-fn revisions_dir(app: &tauri::AppHandle, vault_root: &std::path::Path) -> Result<PathBuf, String> {
+fn revisions_dir(app: &crate::host::AppHandle, vault_root: &std::path::Path) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -427,11 +427,11 @@ let them decide.",
 
 /// Runs one chat turn, streaming events over `channel`. Rejects a second call
 /// while one is in flight.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn ai_chat_send(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    ai: tauri::State<'_, AppAiState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
+    ai: crate::host::State<'_, AppAiState>,
     user_message: String,
     current_note: Option<String>,
     channel: Channel<AiEvent>,
@@ -478,7 +478,7 @@ pub async fn ai_chat_send(
 /// The agent loop. Returns `(rounds, cancelled)` or an error message (already
 /// having appended the user turn to the session).
 async fn run_turn(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     ai: &AppAiState,
     channel: &Channel<AiEvent>,
@@ -610,31 +610,31 @@ async fn run_turn(
 }
 
 /// Aborts the in-flight turn, if any.
-#[tauri::command]
-pub async fn ai_cancel(ai: tauri::State<'_, AppAiState>) -> Result<(), String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn ai_cancel(ai: crate::host::State<'_, AppAiState>) -> Result<(), String> {
     ai.trigger_cancel();
     Ok(())
 }
 
 /// Clears the conversation (memory + disk).
-#[tauri::command]
-pub async fn ai_new_chat(app: tauri::AppHandle, ai: tauri::State<'_, AppAiState>) -> Result<(), String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn ai_new_chat(app: crate::host::AppHandle, ai: crate::host::State<'_, AppAiState>) -> Result<(), String> {
     ai.session.lock().unwrap().messages.clear();
     let empty = ChatSession::default();
     save_history(&app, &empty)
 }
 
 /// Returns the conversation for the UI to render (no raw tool JSON).
-#[tauri::command]
-pub async fn ai_get_history(ai: tauri::State<'_, AppAiState>) -> Result<Vec<DisplayMessage>, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn ai_get_history(ai: crate::host::State<'_, AppAiState>) -> Result<Vec<DisplayMessage>, String> {
     let session = ai.session.lock().unwrap();
     Ok(session.messages.iter().filter_map(display_of).collect())
 }
 
 /// Resolves a pending permission request.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn ai_permission_respond(
-    ai: tauri::State<'_, AppAiState>,
+    ai: crate::host::State<'_, AppAiState>,
     request_id: String,
     approved: bool,
 ) -> Result<(), String> {
@@ -644,10 +644,10 @@ pub async fn ai_permission_respond(
 
 /// Lists undo snapshots taken for `path`, newest first. Encrypted vaults keep
 /// their revision manifest inside the vault; plain vaults in app-data.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn ai_list_revisions(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     path: String,
 ) -> Result<Vec<RevisionMeta>, String> {
     let _ = &state; // used only by the encrypted branch below
@@ -663,10 +663,10 @@ pub async fn ai_list_revisions(
 /// Reverts a note to a snapshot. The pre-revert state is itself snapshotted, so
 /// the revert can be undone. Restores through the active handle (self-write +
 /// reindex), so it works for plain and encrypted vaults alike.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn ai_revert(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     revision_id: String,
 ) -> Result<String, String> {
     let st = state.inner();

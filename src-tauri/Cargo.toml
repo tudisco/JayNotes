@@ -14,15 +14,27 @@ edition = "2021"
 name = "jaynotes_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "jaynotes"
+path = "src/main.rs"
+required-features = ["tauri-app"]
+
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2", features = [], optional = true }
 
 [features]
 # Personal builds ship every provider; a public build compiles unwanted
 # providers OUT with `--no-default-features` plus an explicit list. The frontend
 # hardcodes nothing (see `list_providers`), so an omitted provider leaves zero
 # UI trace and a saved vault of that kind shows "unsupported in this build".
-default = ["provider-encrypted-db", "provider-encrypted-files", "provider-tinylord"]
+default = ["tauri-app", "provider-encrypted-db", "provider-encrypted-files", "provider-tinylord"]
+# The Tauri desktop app (window, webview, plugins). Native front ends build
+# with `--no-default-features --features ffi,<providers>` instead and get the
+# same backend through the C API in `ffi.rs`; see `host.rs`.
+tauri-app = ["dep:tauri", "dep:tauri-plugin-opener", "dep:tauri-plugin-dialog", "dep:tauri-build"]
+# The C API for native front ends (JayNotesMac): JSON in, JSON out, events
+# through a callback. Mutually exclusive with `tauri-app`.
+ffi = ["tokio/rt-multi-thread"]
 # Internal umbrella pulled in by every encrypted provider: the shared KDF,
 # unlock-session, and OS-keyring plumbing (compiled only when something needs it).
 encryption = ["dep:keyring", "dep:scrypt", "dep:zeroize"]
@@ -46,9 +58,9 @@ provider-tinylord = [
 ]
 
 [dependencies]
-tauri = { version = "2", features = ["protocol-asset"] }
-tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2"
+tauri = { version = "2", features = ["protocol-asset"], optional = true }
+tauri-plugin-opener = { version = "2", optional = true }
+tauri-plugin-dialog = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 walkdir = "2"

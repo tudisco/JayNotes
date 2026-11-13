@@ -43,10 +43,10 @@ use crate::vault::{load_settings, TreeNode};
 ///   (the frontend prompts for unlock and retries); nothing is changed.
 /// - a collision message — a note of that name already exists in the destination
 ///   (no overwrite); nothing is changed.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn transfer_note(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     note_path: String,
     dest_vault_id: String,
     dest_folder: String,
@@ -80,9 +80,9 @@ pub async fn transfer_note(
 /// its own "(vault root)" entry), for the transfer picker's second step. Opens a
 /// temporary secondary handle, so a locked encrypted vault errors with
 /// `"dest-locked"`.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn list_vault_folders(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     id: String,
 ) -> Result<Vec<String>, String> {
     let settings = load_settings(&app)?;
@@ -105,9 +105,9 @@ pub async fn list_vault_folders(
 ///
 /// [`open_secondary_handle`]: crate::providers::open_secondary_handle
 #[cfg(any(feature = "encryption", feature = "provider-tinylord"))]
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn unlock_transfer_dest(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     id: String,
     password: String,
     extra: Option<std::collections::HashMap<String, String>>,
@@ -116,7 +116,7 @@ pub async fn unlock_transfer_dest(
     #[allow(unused_imports)]
     use crate::vault::VaultKind;
     #[allow(unused_imports)]
-    use tauri::Manager;
+    use crate::host::Manager;
 
     let settings = load_settings(&app)?;
     let vault = settings

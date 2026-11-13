@@ -264,7 +264,7 @@ pub fn kind_supported(kind: &str) -> bool {
 /// backend on success. Returns true if it became active. Always false in a build
 /// whose provider for that kind is compiled out.
 pub fn try_auto_open(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     vault: &crate::vault::Vault,
 ) -> bool {
@@ -300,7 +300,7 @@ pub fn try_auto_open(
 ///   `"dest-locked"` when signed out.
 /// - a kind whose provider is compiled out is rejected with a clear message.
 pub fn open_secondary_handle(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault: &crate::vault::Vault,
 ) -> Result<Box<dyn VaultHandle>, String> {
     match vault.kind {
@@ -340,7 +340,7 @@ pub fn open_secondary_handle(
 /// non-plain vault opens only if it can be unlocked silently (session/keyring),
 /// otherwise it stays locked for the UI to prompt. Best-effort — failures leave
 /// no active backend rather than aborting launch.
-pub fn open_active_on_startup(app: &tauri::AppHandle, state: &AppState) {
+pub fn open_active_on_startup(app: &crate::host::AppHandle, state: &AppState) {
     let settings = match crate::vault::load_settings(app) {
         Ok(s) => s,
         Err(_) => return,
@@ -367,7 +367,7 @@ pub fn open_active_on_startup(app: &tauri::AppHandle, state: &AppState) {
 
 /// Lists the compiled providers' metadata for the vault-type picker and its
 /// generically-rendered config forms.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn list_providers() -> Result<Vec<ProviderMeta>, String> {
     Ok(provider_metas())
 }
@@ -375,9 +375,9 @@ pub async fn list_providers() -> Result<Vec<ProviderMeta>, String> {
 /// Capabilities of the currently open vault handle (or `None` when no vault is
 /// open / it's still locked). Drives capability-gated UI like hiding "Reveal in
 /// Finder" for a database vault.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn active_capabilities(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
 ) -> Result<Option<Capabilities>, String> {
     let guard = state.active.lock().unwrap();
     Ok(guard.as_deref().map(|h| h.capabilities()))

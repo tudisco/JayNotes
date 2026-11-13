@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex};
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use serde::Serialize;
-use tauri::{Emitter, Manager};
+use crate::host::{Emitter, Manager};
 use walkdir::WalkDir;
 
 /// Bumped whenever the schema below changes; a mismatch drops & rebuilds.
@@ -1336,7 +1336,7 @@ pub(crate) fn hash_path(p: &str) -> String {
 }
 
 /// Resolves the database path for a vault under `app_data_dir()/indexes/`.
-fn db_path_for(app: &tauri::AppHandle, vault_root: &Path) -> Result<PathBuf, String> {
+fn db_path_for(app: &crate::host::AppHandle, vault_root: &Path) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -1351,7 +1351,7 @@ fn db_path_for(app: &tauri::AppHandle, vault_root: &Path) -> Result<PathBuf, Str
 /// populates and watches it, since only the handle can decrypt names/content.
 #[cfg(feature = "provider-encrypted-files")]
 pub(crate) fn open_keyed_index(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault_root: &Path,
     key: &[u8; 32],
 ) -> Result<Index, String> {
@@ -1369,7 +1369,7 @@ pub(crate) fn open_keyed_index(
 /// harmless base for the (always-missing) per-file `stat`.
 #[cfg(feature = "provider-tinylord")]
 pub(crate) fn open_unkeyed_index_for_key(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     key: &str,
 ) -> Result<Index, String> {
     let dir = app
@@ -1407,7 +1407,7 @@ pub fn was_recently_written(
 /// a background full scan that emits `index-ready` when done. Any previous
 /// watcher is dropped (stopping it). Called on startup and on `set_vault`.
 pub fn init_for_vault(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     vault_root: &Path,
 ) -> Result<(), String> {
@@ -1415,6 +1415,8 @@ pub fn init_for_vault(
     // `convertFileSrc()` URLs for vault-relative images resolve at runtime. When
     // the user switches vaults mid-session the scope only grows (old vault stays
     // allowed until restart); that's acceptable for a local single-user app.
+    // Native front ends read images directly, so there's no scope to grow.
+    #[cfg(feature = "tauri-app")]
     if let Err(e) = app.asset_protocol_scope().allow_directory(vault_root, true) {
         eprintln!(
             "Could not grant asset-protocol access to {}: {e}",
@@ -1557,8 +1559,8 @@ pub(crate) fn dispatch_links_for(
 
 /// Forces a full rescan of the current vault. Returns the number of files
 /// (re)indexed.
-#[tauri::command]
-pub async fn reindex_vault(state: tauri::State<'_, AppState>) -> Result<usize, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn reindex_vault(state: crate::host::State<'_, AppState>) -> Result<usize, String> {
     // A handle that owns reindexing (encrypted-db owns the index; encrypted-files
     // owns the decrypt-scan that populates the separate index) drives it itself.
     let owns_reindex = state
@@ -1578,8 +1580,8 @@ pub async fn reindex_vault(state: tauri::State<'_, AppState>) -> Result<usize, S
 }
 
 /// Returns the current index status (note count + last full-scan duration ms).
-#[tauri::command]
-pub async fn index_status(state: tauri::State<'_, AppState>) -> Result<IndexStatus, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn index_status(state: crate::host::State<'_, AppState>) -> Result<IndexStatus, String> {
     if active_owns_index(&state) {
         let g = state.active.lock().unwrap();
         return g.as_deref().unwrap().status();
@@ -1590,9 +1592,9 @@ pub async fn index_status(state: tauri::State<'_, AppState>) -> Result<IndexStat
 }
 
 /// Full-text + tag search over the current vault. `limit` defaults to 50.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn search_notes(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     query: String,
     limit: Option<u32>,
 ) -> Result<Vec<SearchHit>, String> {
@@ -1600,21 +1602,21 @@ pub async fn search_notes(
 }
 
 /// Lists all indexed notes, newest first, for the quick switcher.
-#[tauri::command]
-pub async fn list_notes(state: tauri::State<'_, AppState>) -> Result<Vec<NoteRef>, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn list_notes(state: crate::host::State<'_, AppState>) -> Result<Vec<NoteRef>, String> {
     dispatch_list_notes(&state)
 }
 
 /// Lists every distinct tag with its note count, sorted alphabetically.
-#[tauri::command]
-pub async fn list_tags(state: tauri::State<'_, AppState>) -> Result<Vec<TagCount>, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn list_tags(state: crate::host::State<'_, AppState>) -> Result<Vec<TagCount>, String> {
     dispatch_list_tags(&state)
 }
 
 /// Lists notes carrying exactly `tag`, sorted by title. `limit` defaults to 500.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn notes_by_tag(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     tag: String,
     limit: Option<u32>,
 ) -> Result<Vec<SearchHit>, String> {

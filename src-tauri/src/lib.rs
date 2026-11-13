@@ -1,4 +1,8 @@
 mod ai;
+#[cfg(feature = "ffi")]
+mod ffi;
+mod frontmatter;
+mod host;
 mod index;
 mod pdf;
 mod providers;
@@ -7,10 +11,17 @@ mod vault;
 mod vaults;
 mod watcher;
 
+#[cfg(all(feature = "tauri-app", feature = "ffi"))]
+compile_error!("features `tauri-app` and `ffi` are exclusive: build ffi with --no-default-features");
+
+#[cfg(feature = "tauri-app")]
 use ai::AppAiState;
+#[cfg(feature = "tauri-app")]
 use index::AppState;
+#[cfg(feature = "tauri-app")]
 use tauri::Manager;
 
+#[cfg(feature = "tauri-app")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()

@@ -171,10 +171,10 @@ pub struct VaultList {
 /// remaining vault (or none) and the index/watcher are re-inited for it. The
 /// names of pruned vaults are returned once so the frontend can surface a
 /// dismissable "Removed vault X" notice.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn list_vaults(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
 ) -> Result<VaultList, String> {
     let mut settings = load_settings(&app)?;
 
@@ -290,8 +290,8 @@ fn read_first_bytes(path: &Path, n: usize) -> std::io::Result<Vec<u8>> {
 /// rejects duplicates by canonical path. The display name defaults to the
 /// folder basename, deduped ("Name 2") against existing vaults. Does not switch
 /// to it — the frontend calls `switch_vault` next.
-#[tauri::command]
-pub async fn add_vault(app: tauri::AppHandle, path: String) -> Result<Vault, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn add_vault(app: crate::host::AppHandle, path: String) -> Result<Vault, String> {
     let dir = Path::new(&path);
     if !dir.is_dir() {
         return Err(format!("Not a folder: {path}"));
@@ -332,9 +332,9 @@ pub async fn add_vault(app: tauri::AppHandle, path: String) -> Result<Vault, Str
 
 /// Creates a new folder named `name` under `parent_path` and adds it as a vault.
 /// Errors if the folder already exists.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_vault(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     parent_path: String,
     name: String,
 ) -> Result<Vault, String> {
@@ -363,10 +363,10 @@ pub async fn create_vault(
 /// was active, switches to the first remaining vault — re-initing the index —
 /// or clears the index entirely when none remain. Returns the path now active
 /// (or null), so the frontend can refresh its tree.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn remove_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     id: String,
 ) -> Result<Option<String>, String> {
     let mut settings = load_settings(&app)?;
@@ -389,9 +389,9 @@ pub async fn remove_vault(
 
 /// Renames a vault's display name only (never its folder). The name is trimmed
 /// and must be non-empty.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn rename_vault(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     id: String,
     name: String,
 ) -> Result<(), String> {
@@ -413,10 +413,10 @@ pub async fn rename_vault(
 /// watcher + asset-protocol scope for its folder (exactly as `set_vault` does).
 /// Returns the canonicalized path. Errors if the vault is unknown or its folder
 /// isn't currently reachable (offline/missing) — the caller stays put.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn switch_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     id: String,
 ) -> Result<String, String> {
     let mut settings = load_settings(&app)?;
@@ -485,7 +485,7 @@ pub async fn switch_vault(
 /// Re-inits the index/watcher for the currently active vault in `settings`, or
 /// clears them when no vault is active. Best-effort — index failures are
 /// non-fatal (the vault is still usable without search).
-fn reinit_active(app: &tauri::AppHandle, state: &AppState, settings: &crate::vault::Settings) {
+fn reinit_active(app: &crate::host::AppHandle, state: &AppState, settings: &crate::vault::Settings) {
     match active_vault(settings) {
         Some(v) if v.kind == VaultKind::Plain => {
             let root = Path::new(&v.path);

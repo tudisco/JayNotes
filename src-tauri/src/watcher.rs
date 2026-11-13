@@ -23,7 +23,7 @@ use notify_debouncer_full::notify::event::{AccessKind, AccessMode, MetadataKind,
 use notify_debouncer_full::notify::{EventKind, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 use serde::Serialize;
-use tauri::Emitter;
+use crate::host::Emitter;
 
 use crate::index::{rel_is_hidden, Index};
 
@@ -48,7 +48,7 @@ struct ChangePayload {
 /// Starts watching `vault_root` recursively. The returned handle must be kept
 /// alive for watching to continue.
 pub fn start_watcher(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     index: SharedIndex,
     recent: RecentWrites,
     vault_root: PathBuf,
@@ -82,7 +82,7 @@ pub fn start_watcher(
 /// Reduces a debounced batch of absolute paths to affected `.md` notes, applies
 /// index updates, and emits one `vault-changed` event.
 fn process_batch(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     index: &SharedIndex,
     recent: &RecentWrites,
     vault_root: &Path,
@@ -179,7 +179,7 @@ fn is_markdown(path: &Path) -> bool {
 /// decrypting names to keep the keyed index and the UI in sync.
 #[cfg(feature = "provider-encrypted-files")]
 pub fn start_crypt_watcher(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     index: SharedIndex,
     recent: RecentWrites,
     backing: PathBuf,
@@ -216,7 +216,7 @@ pub fn start_crypt_watcher(
 /// paths.
 #[cfg(feature = "provider-encrypted-files")]
 fn process_crypt_batch(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     index: &SharedIndex,
     recent: &RecentWrites,
     backing: &Path,

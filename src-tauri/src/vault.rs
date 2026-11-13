@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::Manager;
+use crate::host::Manager;
+#[cfg(feature = "tauri-app")]
 use tauri_plugin_dialog::DialogExt;
 use walkdir::WalkDir;
 
@@ -173,7 +174,7 @@ pub struct TreeNode {
 // Settings helpers
 // ---------------------------------------------------------------------------
 
-fn settings_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn settings_path(app: &crate::host::AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_config_dir()
@@ -181,7 +182,7 @@ fn settings_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join(SETTINGS_FILE))
 }
 
-pub(crate) fn load_settings(app: &tauri::AppHandle) -> Result<Settings, String> {
+pub(crate) fn load_settings(app: &crate::host::AppHandle) -> Result<Settings, String> {
     let path = settings_path(app)?;
     if !path.exists() {
         return Ok(Settings::default());
@@ -194,7 +195,7 @@ pub(crate) fn load_settings(app: &tauri::AppHandle) -> Result<Settings, String> 
     Ok(settings)
 }
 
-pub(crate) fn save_settings(app: &tauri::AppHandle, settings: &Settings) -> Result<(), String> {
+pub(crate) fn save_settings(app: &crate::host::AppHandle, settings: &Settings) -> Result<(), String> {
     let path = settings_path(app)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
@@ -209,7 +210,7 @@ pub(crate) fn save_settings(app: &tauri::AppHandle, settings: &Settings) -> Resu
 
 /// Returns the canonicalized active vault root, erroring if no vault is
 /// configured or the directory no longer exists (e.g. an offline drive).
-pub(crate) fn vault_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn vault_root(app: &crate::host::AppHandle) -> Result<PathBuf, String> {
     let settings = load_settings(app)?;
     let vault = active_vault(&settings).ok_or_else(|| "No vault is configured".to_string())?;
     let root = PathBuf::from(&vault.path);
@@ -387,8 +388,9 @@ fn unique_untitled(dir: &Path) -> Result<PathBuf, String> {
 
 /// Opens a native folder picker. Returns the chosen absolute path, or null
 /// if the user cancelled.
+#[cfg(feature = "tauri-app")]
 #[tauri::command]
-pub async fn pick_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn pick_vault(app: crate::host::AppHandle) -> Result<Option<String>, String> {
     match app.dialog().file().blocking_pick_folder() {
         Some(folder) => {
             let path = folder
@@ -403,8 +405,8 @@ pub async fn pick_vault(app: tauri::AppHandle) -> Result<Option<String>, String>
 /// Returns the active vault's path, or null if none is set (or its directory
 /// no longer exists). A thin wrapper kept so untouched callers keep working;
 /// the vault switcher uses `list_vaults` instead.
-#[tauri::command]
-pub async fn get_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn get_vault(app: crate::host::AppHandle) -> Result<Option<String>, String> {
     let settings = load_settings(&app)?;
     Ok(active_vault(&settings)
         .map(|v| v.path.clone())
@@ -415,10 +417,10 @@ pub async fn get_vault(app: tauri::AppHandle) -> Result<Option<String>, String> 
 /// path), makes it active, and (re)opens the index + watcher for it. Kept as a
 /// thin wrapper over the multi-vault model so existing callers (e.g. the
 /// first-run "Open vault" flow) don't churn.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn set_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
     path: String,
 ) -> Result<(), String> {
     let dir = PathBuf::from(&path);
@@ -478,24 +480,24 @@ pub(crate) fn with_active<T>(
 }
 
 /// Scans the vault and returns the full folder/.md-file tree.
-#[tauri::command]
-pub async fn scan_vault(state: tauri::State<'_, AppState>) -> Result<TreeNode, String> {
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn scan_vault(state: crate::host::State<'_, AppState>) -> Result<TreeNode, String> {
     with_active(state.inner(), |h| h.scan_tree())
 }
 
 /// Reads a note's contents.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn read_note(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<String, String> {
     with_active(state.inner(), |h| h.read_note(&rel_path))
 }
 
 /// Writes a note's contents, creating parent directories if needed.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn write_note(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
     content: String,
 ) -> Result<(), String> {
@@ -508,9 +510,9 @@ pub async fn write_note(
 /// Otherwise `rel_path` is used as the file path (".md" appended if missing)
 /// and it is an error if the file already exists. Returns the created
 /// relative path.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_note(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<String, String> {
     let st = state.inner();
@@ -518,9 +520,9 @@ pub async fn create_note(
 }
 
 /// Creates a folder (and any missing parents). Errors if it already exists.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_folder(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<(), String> {
     with_active(state.inner(), |h| h.create_folder(&rel_path))
@@ -528,9 +530,9 @@ pub async fn create_folder(
 
 /// Renames/moves a file or folder within the vault. Errors if the target
 /// already exists.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn rename_path(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     old_rel: String,
     new_rel: String,
 ) -> Result<(), String> {
@@ -539,9 +541,9 @@ pub async fn rename_path(
 }
 
 /// Moves a file or folder to the OS Trash. Never hard-deletes.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn trash_path(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<(), String> {
     let st = state.inner();
@@ -604,15 +606,15 @@ pub(crate) fn reveal_core(root: &Path, rel: &str) -> Result<(), String> {
     if !path.exists() {
         return Err(format!("'{rel}' does not exist"));
     }
-    tauri_plugin_opener::reveal_item_in_dir(&path)
+    crate::host::reveal_item_in_dir(&path)
         .map_err(|e| format!("Could not reveal '{rel}': {e}"))
 }
 
 /// Resolves a `[[wikilink]]` target `name` to an existing note's relative path
 /// via the search index, or `None` if nothing matches. See `Index::resolve`.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn resolve_note(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     name: String,
 ) -> Result<Option<String>, String> {
     resolve_via_active(state.inner(), &name)
@@ -639,9 +641,9 @@ pub(crate) fn resolve_via_active(state: &AppState, name: &str) -> Result<Option<
 /// `<name>.md` when nothing matches. The name is sanitized into a safe single
 /// filename. Returns the resolved/created relative path. Dispatches through the
 /// active handle so it works for both plain and encrypted vaults.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn resolve_or_create_note(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     name: String,
 ) -> Result<String, String> {
     if let Some(path) = resolve_via_active(state.inner(), &name)? {
@@ -756,9 +758,9 @@ fn unique_attachment_path(dir: &Path, base: &str, ext: &str) -> Result<PathBuf, 
 /// returns its vault-relative path (e.g. `attachments/pasted-image.png`), which
 /// the editor drops into the note as a standard `![](…)` link. The name is
 /// sanitized and uniquified; only common image types are accepted.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn save_attachment(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     file_name: String,
     data: Vec<u8>,
 ) -> Result<String, String> {
@@ -791,9 +793,9 @@ pub(crate) fn save_attachment_core(
 /// Returns an attachment's bytes as a `data:` URI. Used by the editor image
 /// resolver for vaults where `convertFileSrc` can't reach the bytes (encrypted
 /// containers). Capped so a pathological blob can't wedge the webview.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn read_attachment_data_url(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<String, String> {
     const MAX_BYTES: usize = 20 * 1024 * 1024; // ~20MB display cap
@@ -852,9 +854,9 @@ pub(crate) fn base64_encode(bytes: &[u8]) -> String {
 /// vaults whose handle doesn't support it (encrypted-db) — the frontend hides
 /// the action via `capabilities.reveal_in_finder`, but the guard is enforced
 /// here too.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn reveal_in_finder(
-    state: tauri::State<'_, AppState>,
+    state: crate::host::State<'_, AppState>,
     rel_path: String,
 ) -> Result<(), String> {
     with_active(state.inner(), |h| h.reveal_in_finder(&rel_path))
@@ -911,7 +913,7 @@ pub(crate) fn index_upsert(state: &AppState, rel: &str, content: &str) {
 // Reusable write cores
 //
 // These operate on an already-resolved vault `root` and a plain `&AppState`,
-// so both the `#[tauri::command]` wrappers below and the AI tool dispatcher
+// so both the `#[cfg_attr(feature = "tauri-app", tauri::command)]` wrappers below and the AI tool dispatcher
 // (`crate::ai::tools`) share one implementation of every mutating file op —
 // each registers a self-write and keeps the search index fresh, exactly like
 // the commands always did.

@@ -35,7 +35,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use crate::host::Manager;
 use walkdir::WalkDir;
 
 use crate::index::{self, register_write, AppState, Index};
@@ -584,7 +584,7 @@ fn write_probe(backing: &Path, cipher: &CryptCipher) -> Result<(), String> {
 /// Opens (verifying the key), installs the keyed index + handle + watcher as the
 /// active backend. On any error the backend is left cleared (locked).
 fn open_and_activate(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     vault: &Vault,
     cipher: CryptCipher,
@@ -639,7 +639,7 @@ fn open_and_activate(
 /// open-time reindex never clobbers the *active* vault's shared `state.index`;
 /// the destination's own search index simply refreshes on its next real open.
 pub fn open_secondary(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault: &Vault,
 ) -> Result<Box<dyn VaultHandle>, String> {
     let backing = PathBuf::from(&vault.path);
@@ -665,7 +665,7 @@ pub fn open_secondary(
 
 /// Attempts to open the vault automatically from an already-unlocked session or
 /// remembered keyring material. Never prompts. Returns true on success.
-pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> bool {
+pub fn auto_open(app: &crate::host::AppHandle, state: &AppState, vault: &Vault) -> bool {
     let session = app.state::<SecretsSession>();
     let material = session
         .get_bytes(&vault.id)
@@ -685,7 +685,7 @@ pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> boo
 /// active. A wrong password errors via the probe. On success the derived key
 /// material is cached in the session and, if `remember`, the keyring.
 pub fn unlock_with_password(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     session: &SecretsSession,
     vault: &Vault,
@@ -707,7 +707,7 @@ pub fn unlock_with_password(
 /// the key material without installing the vault as the active backend. Used to
 /// unlock a *transfer destination* in place while the source vault stays active.
 pub fn unlock_session_only(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     session: &SecretsSession,
     vault: &Vault,
     password: &str,
@@ -737,11 +737,11 @@ pub fn unlock_session_only(
 /// backing holds only the encrypted `.jaynotes-check` probe, adds it to
 /// settings, and opens it. The vault config stores **no secrets** — only a
 /// `kdf: "rclone"` marker (the rclone KDF needs no stored salt).
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_encrypted_files_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    session: tauri::State<'_, SecretsSession>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
+    session: crate::host::State<'_, SecretsSession>,
     location: String,
     name: String,
     password: String,

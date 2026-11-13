@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use tauri::Manager;
+use crate::host::Manager;
 
 use crate::index::AppState;
 use crate::providers::crypto::{self, SecretsSession};
@@ -236,7 +236,7 @@ fn export_now(container: &Arc<Mutex<Container>>, snapshot: &Path) {
 // ---------------------------------------------------------------------------
 
 /// The app-data path of the live working DB for `vault_id`.
-fn live_db_path(app: &tauri::AppHandle, vault_id: &str) -> Result<PathBuf, String> {
+fn live_db_path(app: &crate::host::AppHandle, vault_id: &str) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -269,7 +269,7 @@ fn sync_conflict_siblings(snapshot: &Path) -> Vec<PathBuf> {
 /// [`open_and_activate`] (which then installs it as the active backend) and by
 /// [`open_secondary`] (a temporary handle for a cross-vault transfer).
 fn open_handle(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault: &Vault,
     key: [u8; 32],
 ) -> Result<EncryptedDbHandle, String> {
@@ -311,7 +311,7 @@ fn open_handle(
 
 /// Opens an encrypted-db vault with `key` and installs it as the active backend.
 fn open_and_activate(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     vault: &Vault,
     key: [u8; 32],
@@ -331,7 +331,7 @@ fn open_and_activate(
 /// the user to unlock it and retry. The returned handle is dropped by the caller
 /// after the transfer, at which point its `Drop` flushes a final snapshot.
 pub fn open_secondary(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     vault: &Vault,
 ) -> Result<Box<dyn VaultHandle>, String> {
     let session = app.state::<SecretsSession>();
@@ -346,7 +346,7 @@ pub fn open_secondary(
 /// Attempts to open the vault automatically using an already-unlocked session
 /// key or a remembered keyring key. Returns true if it became active. Never
 /// prompts. Used by startup and vault switching.
-pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> bool {
+pub fn auto_open(app: &crate::host::AppHandle, state: &AppState, vault: &Vault) -> bool {
     let session = app.state::<SecretsSession>();
     let key = session
         .get(&vault.id)
@@ -368,11 +368,11 @@ pub fn auto_open(app: &tauri::AppHandle, state: &AppState, vault: &Vault) -> boo
 /// `location`, keyed by a scrypt-derived key. Adds it to settings, makes it
 /// active, and (optionally) remembers the key in the OS keyring. Returns the new
 /// vault's info for the switcher.
-#[tauri::command]
+#[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn create_encrypted_vault(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    session: tauri::State<'_, SecretsSession>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
+    session: crate::host::State<'_, SecretsSession>,
     location: String,
     name: String,
     password: String,
@@ -451,7 +451,7 @@ pub async fn create_encrypted_vault(
 /// derived key is cached in the session and, if `remember`, the OS keyring.
 /// Called by the shared unlock command in [`crate::providers::unlock`].
 pub fn unlock_with_password(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     state: &AppState,
     session: &SecretsSession,
     vault: &Vault,
@@ -479,7 +479,7 @@ pub fn unlock_with_password(
 /// *transfer destination* in place (the active/source vault must stay active).
 /// On success the key is cached in the session and, if `remember`, the keyring.
 pub fn unlock_session_only(
-    app: &tauri::AppHandle,
+    app: &crate::host::AppHandle,
     session: &SecretsSession,
     vault: &Vault,
     password: &str,

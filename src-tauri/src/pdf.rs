@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 
 use comrak::nodes::{AstNode, ListType, NodeValue, TableAlignment};
 use comrak::{parse_document, Arena, Options};
+#[cfg(feature = "tauri-app")]
 use tauri_plugin_dialog::DialogExt;
 
 use typst::diag::{FileError, FileResult};
@@ -129,17 +130,14 @@ where
 /// [`crate::providers::VaultHandle`], so export works identically for plain
 /// and encrypted vaults — images are materialized into a temp dir for the
 /// Typst compiler, which only reads real files.
+#[cfg(feature = "tauri-app")]
 #[tauri::command]
 pub async fn export_note_pdf(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, crate::index::AppState>,
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, crate::index::AppState>,
     rel_path: String,
 ) -> Result<String, String> {
-    let st = state.inner();
-    let raw = crate::vault::with_active(st, |h| h.read_note(&rel_path))?;
     let title = note_title(&rel_path);
-    let markup = render_note_typst(&title, &raw);
-
     // Ask where to save. `None` means the user cancelled.
     let chosen = app
         .dialog()
@@ -153,6 +151,21 @@ pub async fn export_note_pdf(
             .map_err(|e| format!("Invalid destination: {e}"))?,
         None => return Ok(String::new()),
     };
+    export_note_pdf_to(state.inner(), &rel_path, &dest)
+}
+
+/// Exports the note at `rel_path` to `dest` without asking: the front end has
+/// already picked the destination (the native apps use their own save panel).
+/// Returns the written path.
+pub fn export_note_pdf_to(
+    st: &crate::index::AppState,
+    rel_path: &str,
+    dest: &std::path::Path,
+) -> Result<String, String> {
+    let rel_path = rel_path.to_string();
+    let raw = crate::vault::with_active(st, |h| h.read_note(&rel_path))?;
+    let title = note_title(&rel_path);
+    let markup = render_note_typst(&title, &raw);
 
     // Stage embedded images where the compiler can read them. A missing image
     // is simply not staged — the compile then fails with Typst's own

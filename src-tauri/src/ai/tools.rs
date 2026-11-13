@@ -11,8 +11,8 @@
 //! bad argument never crashes the agent loop.
 
 use serde_json::{json, Value};
-use tauri::ipc::Channel;
-use tauri::Emitter;
+use crate::host::Channel;
+use crate::host::Emitter;
 
 use super::revisions::Revisions;
 use super::{AiEvent, AppAiState, Gate};
@@ -36,7 +36,7 @@ pub struct ToolContext<'a> {
     pub revisions: RevisionSink,
     /// App handle for firing global UI side-effect events (e.g. `open_note`).
     /// `None` in unit tests, where emission is a no-op.
-    pub app: Option<tauri::AppHandle>,
+    pub app: Option<crate::host::AppHandle>,
 }
 
 impl ToolContext<'_> {

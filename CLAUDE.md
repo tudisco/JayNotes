@@ -4,7 +4,7 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 **Trust this map — read only the files named for your task; don't re-scan the codebase.**
 
 ## Verify (all must pass before committing)
-- `cd src-tauri && cargo test` · `cargo check --all-targets` (0 warnings) — also with `--no-default-features` when touching providers
+- `cd src-tauri && cargo test` · `cargo check --all-targets` (0 warnings) — also with `--no-default-features --features tauri-app` when touching providers, and `--no-default-features --features ffi` (the native C API build) when touching anything Tauri-facing
 - `npm run check` (0 errors) · `npm test` (vitest) · `npm run build`
 - Commits: conventional style + trailer `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`. Commit only your own files.
 
@@ -18,6 +18,8 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 - `index.rs` — per-vault SQLite FTS5 index at app_data/indexes/<fnv1a-hash>.db (`Index::open` / `open_keyed` for SQLCipher); `search_notes`/`list_notes`/`list_tags`/`notes_by_tag`/`resolve_note`; `dispatch_*` helpers branch active-handle vs state.index.
 - `watcher.rs` — fs watcher (plain + ciphertext-aware for encrypted-files); self-write suppression via `register_write` recent-writes map (2s window).
 - `ai.rs` + `ai/` — agent loop (`ai_chat_send` streams AiEvent over ipc Channel: token/reasoning/toolCall/toolResult/permissionRequest/done/error), `ai/client.rs` (OpenAI-compatible SSE, think-tag splitter), `ai/tools.rs` (18 tools, ALL dispatch through the active handle; `Gate` helper = permission-gated deletes/moves), `ai/settings.rs` (masked key), `ai/revisions.rs` (undo snapshots; handle-backed `.revisions/` for encrypted vaults).
+- `host.rs` — what commands need from the host app (`AppHandle`, `State`, `Manager`, `Emitter`, `Channel`): Tauri's own types under `tauri-app`, look-alike stand-ins otherwise. Always import these via `crate::host`, never `tauri::` directly, and mark commands `#[cfg_attr(feature = "tauri-app", tauri::command)]`.
+- `ffi.rs` (feature `ffi`) — C API for native front ends (JayNotesMac): `jn_init(data_dir, ctx, on_event)` + `jn_call(command, args_json, ctx, done)` dispatching to the same commands by name with camelCase JSON args; AI stream arrives as `ai-event` events. Add new commands to its `dispatch` too.
 - `pdf.rs` — markdown → comrak → Typst emitter → typst-pdf; fonts via typst-assets; `export_note_pdf`.
 
 ## Frontend (src/lib/)
