@@ -24,7 +24,7 @@
     type VaultInfo,
   } from "#lib/stores/vault.ts";
   import { collectFolderPaths } from "#lib/utils/path.ts";
-  import { sidebarMode, filesView } from "#lib/stores/ui.ts";
+  import { sidebarMode, filesView, mobileShowList } from "#lib/stores/ui.ts";
   import { vaultChanged } from "#lib/stores/indexEvents.ts";
   import {
     editorReloadNonce,
@@ -585,6 +585,26 @@
       {#key `${notePath}:${reloadNonce}`}
         <div class="note-meta">
           <header class="note-header">
+            <button
+              type="button"
+              class="mobile-back"
+              aria-label="Back to notes"
+              onclick={() => mobileShowList.set(true)}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
             <div class="note-title-wrap">
               {#if currentFolder}
                 <button
@@ -1633,5 +1653,37 @@
   .unlock-button:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  .mobile-back {
+    display: none;
+  }
+
+  /* Touch screens have no hover, so the hover-revealed actions stay visible. */
+  @media (hover: none) {
+    .icon-button,
+    .note-meta :global(.add-props) {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .note-header,
+    :global([data-editor-width="comfortable"]) .note-header {
+      padding: 12px 12px 4px 4px;
+      flex-wrap: wrap;
+    }
+    .mobile-back {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+    }
   }
 </style>

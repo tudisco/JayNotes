@@ -487,12 +487,13 @@ fn is_markdown_name(name: &str) -> bool {
 /// Moves a backing file/folder to the OS Trash (or, under test, a hidden
 /// `.trash-enc/` inside the backing dir so tests can assert removal without
 /// touching the real Trash). Never hard-deletes.
-#[cfg(not(test))]
+#[cfg(not(any(test, target_os = "android")))]
 fn move_to_trash(_backing: &Path, abs: &Path) -> Result<(), String> {
     trash::delete(abs).map_err(|e| e.to_string())
 }
 
-#[cfg(test)]
+// Android has no OS Trash, so it keeps this in-vault trash folder too.
+#[cfg(any(test, target_os = "android"))]
 fn move_to_trash(backing: &Path, abs: &Path) -> Result<(), String> {
     let trash_dir = backing.join(".trash-enc");
     std::fs::create_dir_all(&trash_dir).map_err(|e| e.to_string())?;

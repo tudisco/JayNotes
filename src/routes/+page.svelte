@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { get } from "svelte/store";
+  import { pushState } from "$app/navigation";
+  import { page } from "$app/state";
   import Sidebar from "#lib/components/Sidebar.svelte";
   import EditorPane from "#lib/components/EditorPane.svelte";
   import QuickSwitcher from "#lib/components/QuickSwitcher.svelte";
   import ChatSidebar from "#lib/components/ChatSidebar.svelte";
-  import { initVault, newNote, vaultError, vaultPath } from "#lib/stores/vault.ts";
+  import { initVault, newNote, selected, vaultError, vaultPath } from "#lib/stores/vault.ts";
   import { initIndexEvents } from "#lib/stores/indexEvents.ts";
   import { initAiOpenNote } from "#lib/stores/chat.ts";
   import {
+    mobileShowList,
     quickSwitcherOpen,
     searchFocusNonce,
     sidebarMode,
@@ -20,7 +23,25 @@
     initIndexEvents();
     initAiOpenNote();
     window.addEventListener("keydown", onKeydown);
-    return () => window.removeEventListener("keydown", onKeydown);
+    // Phone layout: opening a note (from any list) switches to the editor,
+    // behind a history entry so Android's back gesture returns to the list.
+    const unsubSel = selected.subscribe((s) => {
+      if (s && !s.isDir) mobileShowList.set(false);
+    });
+    const unsubList = mobileShowList.subscribe((show) => {
+      if (!show && !page.state.note) pushState("", { note: true });
+      else if (show && page.state.note) history.back();
+    });
+    return () => {
+      unsubSel();
+      unsubList();
+      window.removeEventListener("keydown", onKeydown);
+    };
+  });
+
+  // System back popped the note entry → show the list.
+  $effect(() => {
+    if (!page.state.note) mobileShowList.set(true);
   });
 
   // Single global shortcut handler. Uses metaKey (macOS) or ctrlKey (portable).
@@ -54,7 +75,7 @@
   }
 </script>
 
-<div class="app-shell">
+<div class="app-shell" class:show-list={$mobileShowList}>
   <Sidebar />
   <EditorPane />
   <ChatSidebar />
@@ -67,6 +88,20 @@
     display: flex;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
+  }
+
+  /* Phone layout: one pane at a time (see mobileShowList). */
+  @media (max-width: 700px) {
+    .app-shell.show-list > :global(.editor-pane),
+    .app-shell:not(.show-list) > :global(.sidebar) {
+      display: none;
+    }
+    .app-shell > :global(.sidebar) {
+      width: 100%;
+      min-width: 0;
+      border-right: none;
+    }
   }
 </style>

@@ -22,6 +22,11 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 - `ffi.rs` (feature `ffi`) — C API for native front ends (JayNotesMac): `jn_init(data_dir, ctx, on_event)` + `jn_call(command, args_json, ctx, done)` dispatching to the same commands by name with camelCase JSON args; AI stream arrives as `ai-event` events. Add new commands to its `dispatch` too.
 - `pdf.rs` — markdown → comrak → Typst emitter → typst-pdf; fonts via typst-assets; `export_note_pdf`.
 
+## Android (Tauri mobile)
+- Build + install: `scripts/android-build.sh` (signed arm64 APK; sets SDK/NDK/JDK paths, rustup cargo ahead of Homebrew's, NDK ar/ranlib for vendored OpenSSL). Project in `src-tauri/gen/android` (committed); signing via gitignored `keystore.properties` → `~/.android/jaynotes-release.jks`.
+- `MainActivity.kt` pads the root view by system-bar + IME insets (edge-to-edge). Android-only Rust: `android_keyring.rs` (file-backed keyring store in app data — keyring crate has no Android backend), in-vault `.trash/` instead of the `trash` crate, `pick_vault` returns `<app_data>/Vaults` (no SAF folders).
+- Phone UI (≤700px): one pane at a time via `mobileShowList` (ui.ts) + a shallow-routing history entry (`page.state.note`) so system Back returns to the list; hover-only controls stay visible under `(hover: none)`.
+
 ## Frontend (src/lib/)
 SvelteKit 3 / Vite 8: kit config lives in the `sveltekit({...})` plugin in `vite.config.js` (no svelte.config.js). Import lib code as `#lib/...` (package.json `imports`) with explicit extensions (`#lib/stores/vault.ts`); `$lib` is gone; use `$app/env` not `$app/environment`.
 - `stores/vault.ts` — vaults/activeVaultId/fileTree/selected/expanded; openContextMenu/renamingPath/commitRename/moveNote/deleteToTrash (bumps noteSaved); refreshTree.

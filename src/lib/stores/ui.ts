@@ -33,6 +33,12 @@ export function toggleFilesView(): void {
   filesView.update((v) => (v === "tree" ? "recent" : "tree"));
 }
 
+/**
+ * Phone layout (narrow screens) shows one pane at a time: true = the note
+ * list, false = the open note. Ignored on wide screens.
+ */
+export const mobileShowList = writable(true);
+
 /** Whether the Cmd+P quick switcher modal is open. */
 export const quickSwitcherOpen = writable(false);
 

@@ -1,4 +1,6 @@
 mod ai;
+#[cfg(all(target_os = "android", any(feature = "encryption", feature = "provider-tinylord")))]
+mod android_keyring;
 #[cfg(feature = "ffi")]
 mod ffi;
 mod frontmatter;
@@ -44,6 +46,8 @@ pub fn run() {
             // encrypted vault only if it can be unlocked silently). Non-fatal:
             // the app still runs without a backend.
             let handle = app.handle().clone();
+            #[cfg(all(target_os = "android", any(feature = "encryption", feature = "provider-tinylord")))]
+            android_keyring::install(handle.path().app_data_dir()?.join("secrets"));
             let state = handle.state::<AppState>();
             providers::open_active_on_startup(&handle, &state);
             // Rehydrate the AI chat history from disk.

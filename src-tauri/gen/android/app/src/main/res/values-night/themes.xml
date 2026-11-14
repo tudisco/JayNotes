@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.jaynotes" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Fills the status/navigation bar strips: the app's sidebar color. -->
+        <item name="android:windowBackground">@color/app_bg</item>
+    </style>
+</resources>

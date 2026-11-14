@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use crate::host::Manager;
-#[cfg(feature = "tauri-app")]
+#[cfg(all(feature = "tauri-app", not(target_os = "android")))]
 use tauri_plugin_dialog::DialogExt;
 use walkdir::WalkDir;
 
@@ -388,7 +388,7 @@ fn unique_untitled(dir: &Path) -> Result<PathBuf, String> {
 
 /// Opens a native folder picker. Returns the chosen absolute path, or null
 /// if the user cancelled.
-#[cfg(feature = "tauri-app")]
+#[cfg(all(feature = "tauri-app", not(target_os = "android")))]
 #[tauri::command]
 pub async fn pick_vault(app: crate::host::AppHandle) -> Result<Option<String>, String> {
     match app.dialog().file().blocking_pick_folder() {
@@ -400,6 +400,20 @@ pub async fn pick_vault(app: crate::host::AppHandle) -> Result<Option<String>, S
         }
         None => Ok(None),
     }
+}
+
+/// Android's picker hands back `content://` URIs, which plain file IO can't
+/// open, so "pick a folder" there means the app's own `Vaults` folder.
+#[cfg(all(feature = "tauri-app", target_os = "android"))]
+#[tauri::command]
+pub async fn pick_vault(app: crate::host::AppHandle) -> Result<Option<String>, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("Vaults");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(Some(dir.to_string_lossy().into_owned()))
 }
 
 /// Returns the active vault's path, or null if none is set (or its directory
@@ -1011,12 +1025,13 @@ pub(crate) fn trash_at(root: &Path, state: &AppState, rel: &str) -> Result<(), S
 /// it relocates the file into a hidden `.trash/` directory inside the vault —
 /// which the scanner ignores — so a test can verify the file left the vault
 /// tree without polluting the developer's actual Trash.
-#[cfg(not(test))]
+#[cfg(not(any(test, target_os = "android")))]
 fn move_to_trash(_root: &Path, abs: &Path) -> Result<(), String> {
     trash::delete(abs).map_err(|e| e.to_string())
 }
 
-#[cfg(test)]
+// Android has no OS Trash, so it keeps this in-vault trash folder too.
+#[cfg(any(test, target_os = "android"))]
 fn move_to_trash(root: &Path, abs: &Path) -> Result<(), String> {
     let trash_dir = root.join(".trash");
     fs::create_dir_all(&trash_dir).map_err(|e| e.to_string())?;

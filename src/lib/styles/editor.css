@@ -185,3 +185,11 @@
   height: auto;
   border-radius: 3px;
 }
+
+/* Phone layout: reclaim the side gutters. */
+@media (max-width: 700px) {
+  .milkdown .ProseMirror,
+  :root[data-editor-width="comfortable"] .milkdown .ProseMirror {
+    padding: 8px 16px 40vh;
+  }
+}

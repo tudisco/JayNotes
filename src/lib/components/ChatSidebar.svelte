@@ -642,4 +642,16 @@
     border-color: var(--accent);
     background-color: var(--bg-sidebar);
   }
+
+  /* Phone layout: the assistant takes the whole screen. */
+  @media (max-width: 700px) {
+    .chat-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      width: 100%;
+      max-width: none;
+      border-left: none;
+    }
+  }
 </style>
