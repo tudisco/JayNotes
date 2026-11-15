@@ -19,6 +19,10 @@ npx tauri android build --apk --target aarch64 "$@"
 apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
 echo "APK: $apk"
 adb="$ANDROID_HOME/platform-tools/adb"
-if "$adb" get-state >/dev/null 2>&1; then
+# Install on $ANDROID_SERIAL, else the first USB phone, else the only device.
+serial="${ANDROID_SERIAL:-$("$adb" devices 2>/dev/null | awk 'NR>1 && $2=="device" && $1!~/^emulator-/ {print $1; exit}' || true)}"
+if [ -n "$serial" ]; then
+  "$adb" -s "$serial" install -r "$apk"
+elif "$adb" get-state >/dev/null 2>&1; then
   "$adb" install -r "$apk"
 fi

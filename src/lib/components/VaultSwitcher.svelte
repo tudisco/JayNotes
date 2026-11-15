@@ -46,6 +46,8 @@
   let rememberPassword = $state(false);
   let createError = $state("");
   let creating = $state(false);
+  // Builds with TinyLord as the only vault type (Android).
+  const onlyTinylord = $derived($providers.length === 1 && $providers[0].kind === "tinylord");
 
   function open(): void {
     vaultSwitcherOpen.set(true);
@@ -401,7 +403,10 @@
         </div>
       {:else if newStep === "config" && newProvider}
         <div class="new-vault">
-          <p class="new-vault-heading">New {newProvider.displayName.toLowerCase()}</p>
+          <p class="new-vault-heading">
+            {newProvider.kind === "tinylord" ? "Connect" : "New"}
+            {newProvider.displayName.toLowerCase()}
+          </p>
           {#each newProvider.configFields as f (f.key)}
             <label class="field-label" for={`cfg-${f.key}`}>{f.label}</label>
             {#if f.fieldType === "folder"}
@@ -451,19 +456,25 @@
               disabled={creating}
               onclick={submitNewVault}
             >
-              {creating ? "Creating…" : "Create"}
+              {#if newProvider.kind === "tinylord"}
+                {creating ? "Connecting…" : "Connect"}
+              {:else}
+                {creating ? "Creating…" : "Create"}
+              {/if}
             </button>
             <button type="button" class="confirm-btn" onclick={resetNew}>Cancel</button>
           </div>
         </div>
       {:else}
-        <button type="button" class="menu-item" role="menuitem" onclick={onAddExisting}>
-          <span class="menu-icon">＋</span>
-          <span>Add existing folder…</span>
-        </button>
+        {#if $providers.some((p) => p.kind === "plain")}
+          <button type="button" class="menu-item" role="menuitem" onclick={onAddExisting}>
+            <span class="menu-icon">＋</span>
+            <span>Add existing folder…</span>
+          </button>
+        {/if}
         <button type="button" class="menu-item" role="menuitem" onclick={startNewVault}>
           <span class="menu-icon">✦</span>
-          <span>New vault…</span>
+          <span>{onlyTinylord ? "Connect TinyLord vault…" : "New vault…"}</span>
         </button>
       {/if}
     </div>
@@ -646,6 +657,13 @@
 
   .row:hover .row-actions {
     display: flex;
+  }
+
+  /* Touch screens have no hover: keep rename/remove reachable. */
+  @media (hover: none) {
+    .row-actions {
+      display: flex;
+    }
   }
 
   .row-action {

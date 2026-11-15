@@ -159,17 +159,19 @@ async fn login_wrong_password_is_auth_error() {
 }
 
 #[tokio::test]
-async fn unreachable_server_yields_fixed_user_message() {
+async fn unreachable_server_message_names_the_cause() {
     // A port nothing listens on: connection refused → Network.
     let err = TinyClient::login("http://127.0.0.1:1", "jaynotes", "jay", "pw")
         .await
         .expect_err("should fail");
     assert!(matches!(err, TinyError::Network(_)));
     assert!(err.is_transient());
-    assert_eq!(
-        err.user_message(),
-        "TinyLord unreachable — check the server or your connection"
+    let msg = err.user_message();
+    assert!(
+        msg.starts_with("TinyLord unreachable — check the server or your connection ("),
+        "{msg}"
     );
+    assert!(msg.to_lowercase().contains("refused"), "{msg}");
 }
 
 #[tokio::test]

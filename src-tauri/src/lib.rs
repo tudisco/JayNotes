@@ -13,6 +13,44 @@ mod vault;
 mod vaults;
 mod watcher;
 
+/// HTTP client builder for every outgoing request. On Android, reqwest's
+/// rustls-platform-verifier needs JNI setup we never do, so every HTTPS call
+/// failed; trust the system CA store files directly instead.
+pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
+    let builder = reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    {
+        let certs = android_cas();
+        if !certs.is_empty() {
+            return builder.tls_certs_only(certs.iter().cloned());
+        }
+    }
+    builder
+}
+
+/// The device's trusted roots, read once. The updatable Conscrypt (APEX) store
+/// wins over the frozen /system copy, which can still hold since-revoked roots.
+/// Each cert is checked on its own: rustls only parses them at `build()`, and
+/// one it rejects would otherwise fail every client.
+// ponytail: user-installed CAs ignored.
+#[cfg(target_os = "android")]
+fn android_cas() -> &'static [reqwest::Certificate] {
+    static CAS: std::sync::OnceLock<Vec<reqwest::Certificate>> = std::sync::OnceLock::new();
+    CAS.get_or_init(|| {
+        let load = |dir: &str| -> Vec<reqwest::Certificate> {
+            std::fs::read_dir(dir)
+                .into_iter()
+                .flatten()
+                .filter_map(|e| std::fs::read(e.ok()?.path()).ok())
+                .filter_map(|pem| reqwest::Certificate::from_pem(&pem).ok())
+                .filter(|c| reqwest::Client::builder().tls_certs_only([c.clone()]).build().is_ok())
+                .collect()
+        };
+        let apex = load("/apex/com.android.conscrypt/cacerts");
+        if apex.is_empty() { load("/system/etc/security/cacerts") } else { apex }
+    })
+}
+
 #[cfg(all(feature = "tauri-app", feature = "ffi"))]
 compile_error!("features `tauri-app` and `ffi` are exclusive: build ffi with --no-default-features");
 

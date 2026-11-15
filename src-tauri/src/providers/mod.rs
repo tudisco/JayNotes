@@ -369,7 +369,11 @@ pub fn open_active_on_startup(app: &crate::host::AppHandle, state: &AppState) {
 /// generically-rendered config forms.
 #[cfg_attr(feature = "tauri-app", tauri::command)]
 pub async fn list_providers() -> Result<Vec<ProviderMeta>, String> {
-    Ok(provider_metas())
+    let metas = provider_metas();
+    // Android is TinyLord-only for now: no local (on-device) vault types.
+    #[cfg(target_os = "android")]
+    let metas = metas.into_iter().filter(|m| m.kind == "tinylord").collect();
+    Ok(metas)
 }
 
 /// Capabilities of the currently open vault handle (or `None` when no vault is

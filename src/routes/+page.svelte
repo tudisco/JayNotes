@@ -11,6 +11,7 @@
   import { initIndexEvents } from "#lib/stores/indexEvents.ts";
   import { initAiOpenNote } from "#lib/stores/chat.ts";
   import {
+    chatOpen,
     mobileShowList,
     quickSwitcherOpen,
     searchFocusNonce,
@@ -29,19 +30,32 @@
       if (s && !s.isDir) mobileShowList.set(false);
     });
     const unsubList = mobileShowList.subscribe((show) => {
-      if (!show && !page.state.note) pushState("", { note: true });
+      if (!show && !page.state.note) pushState("", { ...page.state, note: true });
       else if (show && page.state.note) history.back();
+    });
+    // Same for the full-screen phone assistant: back closes it.
+    // A phone always starts on the list (no history entry yet to close it with).
+    if (isPhone()) chatOpen.set(false);
+    const unsubChat = chatOpen.subscribe((open) => {
+      if (!isPhone()) return;
+      if (open && !page.state.chat) pushState("", { ...page.state, chat: true });
+      else if (!open && page.state.chat) history.back();
     });
     return () => {
       unsubSel();
       unsubList();
+      unsubChat();
       window.removeEventListener("keydown", onKeydown);
     };
   });
 
-  // System back popped the note entry → show the list.
+  const isPhone = () => window.matchMedia("(max-width: 700px)").matches;
+
+  // History is the source of truth on a phone: back popped the note entry →
+  // show the list; popped (or re-entered) the chat entry → close (or open) it.
   $effect(() => {
     if (!page.state.note) mobileShowList.set(true);
+    if (isPhone()) chatOpen.set(!!page.state.chat);
   });
 
   // Single global shortcut handler. Uses metaKey (macOS) or ctrlKey (portable).

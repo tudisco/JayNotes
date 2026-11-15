@@ -766,6 +766,18 @@ pub async fn create_tinylord_vault(
     }
 
     let mut settings = load_settings(&app)?;
+    // Same server + database = same local store/index key; a second entry would
+    // fight the first over that store, so refuse instead.
+    if let Some(existing) = settings.vaults.iter().find(|v| {
+        v.kind == VaultKind::Tinylord
+            && client::normalize_base(&v.path) == base
+            && database_of(v) == database
+    }) {
+        return Err(format!(
+            "This TinyLord vault already exists as \"{}\" — open it from the vault list instead",
+            existing.name
+        ));
+    }
     let id = new_id();
     let host = base.split("://").nth(1).unwrap_or(&base);
     // Use the given name; fall back to "<database> @ <host>" when left blank,

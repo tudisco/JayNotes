@@ -85,8 +85,8 @@ impl TinyError {
     /// A user-facing message. Network failures use the fixed copy the UI expects.
     pub fn user_message(&self) -> String {
         match self {
-            TinyError::Network(_) => {
-                "TinyLord unreachable — check the server or your connection".to_string()
+            TinyError::Network(cause) => {
+                format!("TinyLord unreachable — check the server or your connection ({cause})")
             }
             TinyError::Auth(m) => m.clone(),
             TinyError::SessionExpired => "Session expired — unlock this vault again.".to_string(),
@@ -131,8 +131,15 @@ pub enum Guarded<T> {
     Stale(Option<DocEnvelope>),
 }
 
+/// Keeps the innermost cause ("connection refused", "invalid peer
+/// certificate", DNS failure): reqwest's own top-level text is just
+/// "error sending request".
 fn network(e: reqwest::Error) -> TinyError {
-    TinyError::Network(e.to_string())
+    let mut cause: &dyn std::error::Error = &e;
+    while let Some(inner) = cause.source() {
+        cause = inner;
+    }
+    TinyError::Network(cause.to_string())
 }
 
 /// The mutable session credentials, replaced wholesale on login/refresh.
@@ -185,7 +192,7 @@ impl TinyClient {
         // request `timeout` is deliberately NOT set on the builder (it would
         // kill the long-lived subscribe stream); non-streaming calls set it
         // per-request instead (see `login`/`refresh`/`send`).
-        let http = reqwest::Client::builder()
+        let http = crate::http_client_builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .map_err(network)?;

@@ -270,7 +270,11 @@ async fn stream(c: Arc<TinyClient>, coll: &'static str, tx: mpsc::UnboundedSende
     };
     let _ = tx.send(Msg::Up);
     let mut parser = SseParser::new();
-    while let Ok(Some(bytes)) = resp.chunk().await {
+    // The server sends a keep-alive every 15s, so a silent minute means the
+    // connection died without a FIN (phone slept, Wi-Fi to cellular): reconnect.
+    while let Ok(Ok(Some(bytes))) =
+        tokio::time::timeout(Duration::from_secs(60), resp.chunk()).await
+    {
         for frame in parser.feed(&bytes) {
             let msg = match frame.event.as_str() {
                 "resync" => Msg::Resync,

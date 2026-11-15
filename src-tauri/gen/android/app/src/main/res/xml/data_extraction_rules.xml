@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ cloud backup and device transfer: never copy remembered vault
+     passwords (the app's file-backed keyring lives in <dataDir>/secrets). -->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="root" path="secrets/" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="root" path="secrets/" />
+  </device-transfer>
+</data-extraction-rules>

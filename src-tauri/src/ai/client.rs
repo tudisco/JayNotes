@@ -483,7 +483,7 @@ impl ChatClient {
         if settings.model.trim().is_empty() {
             return Err("No AI model is configured. Set one in AI settings.".into());
         }
-        let http = reqwest::Client::builder()
+        let http = crate::http_client_builder()
             .build()
             .map_err(|e| format!("Could not build HTTP client: {e}"))?;
         Ok(ChatClient {
@@ -501,7 +501,7 @@ impl ChatClient {
         if settings.base_url.trim().is_empty() {
             return Err("No AI base URL is configured.".into());
         }
-        let http = reqwest::Client::builder()
+        let http = crate::http_client_builder()
             .build()
             .map_err(|e| format!("Could not build HTTP client: {e}"))?;
         Ok(ChatClient {

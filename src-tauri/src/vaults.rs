@@ -375,6 +375,11 @@ pub async fn remove_vault(
     }
     let was_active = settings.active_vault_id.as_deref() == Some(id.as_str());
     settings.vaults.retain(|v| v.id != id);
+    // Forget any remembered password so it doesn't outlive the vault entry.
+    #[cfg(feature = "encryption")]
+    crate::providers::crypto::keyring_delete(&id);
+    #[cfg(feature = "provider-tinylord")]
+    crate::providers::tinylord::keyring_delete(&id);
 
     if was_active {
         settings.active_vault_id = settings.vaults.first().map(|v| v.id.clone());

@@ -204,6 +204,11 @@
   .md :global(pre:hover .code-copy) {
     opacity: 1;
   }
+  @media (hover: none) {
+    .md :global(.code-copy) {
+      opacity: 1;
+    }
+  }
   .md :global(.code-copy:hover) {
     color: var(--accent);
     border-color: var(--accent);

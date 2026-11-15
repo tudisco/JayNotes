@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     activeVault,
-    addVault,
     dismissRemovedNotice,
     fileTree,
     initVault,
@@ -29,6 +28,7 @@
     searchFocusNonce,
     filesView,
     toggleFilesView,
+    vaultSwitcherOpen,
   } from "#lib/stores/ui.ts";
 
   function showFiles(): void {
@@ -60,12 +60,10 @@
     }
   }
 
-  async function handleOpenVault(): Promise<void> {
-    try {
-      await addVault();
-    } catch (e) {
-      vaultError.set(String(e));
-    }
+  // Opens the vault switcher so the user picks a vault type (folder,
+  // encrypted, TinyLord) instead of jumping straight to a folder picker.
+  function handleOpenVault(): void {
+    vaultSwitcherOpen.set(true);
   }
 
   async function retryOffline(): Promise<void> {
