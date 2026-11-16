@@ -21,6 +21,7 @@
     createTinylordVault,
     removeVault,
     renameVault,
+    isAndroid,
     switchVault,
     vaultError,
     vaults,
@@ -144,7 +145,7 @@
       if (f.default) seeded[f.key] = f.default;
     }
     configValues = seeded;
-    rememberPassword = false;
+    rememberPassword = isAndroid;
     createError = "";
     newStep = "config";
   }
@@ -443,7 +444,7 @@
           {#if newProvider.capabilities.needsUnlock}
             <label class="remember">
               <input type="checkbox" bind:checked={rememberPassword} />
-              Remember password
+              {isAndroid ? "Unlock with fingerprint next time" : "Remember password"}
             </label>
           {/if}
           {#if createError}

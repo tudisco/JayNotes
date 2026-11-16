@@ -14,6 +14,8 @@
     vaultLocked,
     activeVault,
     unlockVault,
+    unlockWithSaved,
+    isAndroid,
     providers,
     vaults,
     activeVaultId,
@@ -490,9 +492,45 @@
   // ---- locked-vault unlock prompt (shown in the main pane) ----
   let unlockPassword = $state("");
   let unlockPassword2 = $state("");
-  let unlockRemember = $state(false);
+  // Android: remembering means "unlock with fingerprint next time", so it's on by default.
+  let unlockRemember = $state(isAndroid);
   let unlockError = $state("");
   let unlocking = $state(false);
+  // Android + a remembered password: offer (and immediately start) the
+  // fingerprint unlock instead of typing.
+  let canFingerprint = $state(false);
+
+  $effect(() => {
+    const v = $activeVault;
+    canFingerprint = false;
+    if (!isAndroid || !$vaultLocked || v?.kind !== "tinylord") return;
+    invoke<boolean>("tinylord_has_remembered", { id: v.id })
+      .then((has) => {
+        if (has && $activeVault?.id === v.id) {
+          canFingerprint = true;
+          fingerprintUnlock();
+        }
+      })
+      .catch(() => {});
+  });
+
+  async function fingerprintUnlock(): Promise<void> {
+    const v = $activeVault;
+    if (!v || unlocking) return;
+    unlocking = true;
+    unlockError = "";
+    try {
+      if (!(await unlockWithSaved(v.id))) {
+        canFingerprint = false;
+        unlockError = "The saved password no longer works. Enter it again.";
+      }
+    } catch (e) {
+      // Cancelled or no fingerprint/PIN set up: the password form stays.
+      unlockError = String(e);
+    } finally {
+      unlocking = false;
+    }
+  }
 
   // Provider metadata drives the panel copy: a hosted vault's unlock is a
   // login, so its metadata carries unlockLabel "Sign in"; encrypted vaults
@@ -993,6 +1031,16 @@
       <p class="unlock-title">{$activeVault.name} is locked</p>
       <p class="unlock-hint">{unlockHint}</p>
       <form class="unlock-form" onsubmit={submitUnlock}>
+        {#if canFingerprint}
+          <button
+            class="unlock-button"
+            type="button"
+            disabled={unlocking}
+            onclick={fingerprintUnlock}
+          >
+            Unlock with fingerprint
+          </button>
+        {/if}
         <!-- svelte-ignore a11y_autofocus -->
         <input
           class="unlock-input"
@@ -1018,7 +1066,7 @@
         {/if}
         <label class="unlock-remember">
           <input type="checkbox" bind:checked={unlockRemember} />
-          Remember password
+          {isAndroid ? "Unlock with fingerprint next time" : "Remember password"}
         </label>
         {#if unlockError}
           <p class="unlock-error">{unlockError}</p>

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android-only: fingerprint/PIN check before using a remembered password",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["biometric:default"]
+}

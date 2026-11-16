@@ -75,6 +75,10 @@ pub fn run() {
     #[cfg(feature = "encryption")]
     let builder = builder.manage(providers::crypto::SecretsSession::default());
 
+    // Fingerprint/PIN check before using a remembered password (Android).
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+
     // The tinylord login-session state exists only when that provider is built.
     #[cfg(feature = "provider-tinylord")]
     let builder = builder.manage(providers::tinylord::TinyLordSessions::default());
@@ -114,6 +118,10 @@ pub fn run() {
             providers::encrypted_files::create_encrypted_files_vault,
             #[cfg(feature = "provider-tinylord")]
             providers::tinylord::create_tinylord_vault,
+            #[cfg(feature = "provider-tinylord")]
+            providers::tinylord::tinylord_has_remembered,
+            #[cfg(feature = "provider-tinylord")]
+            providers::tinylord::tinylord_unlock_saved,
             // Shared unlock/lock commands (present whenever any needs-unlock
             // provider is built), dispatching by vault kind.
             #[cfg(any(feature = "encryption", feature = "provider-tinylord"))]

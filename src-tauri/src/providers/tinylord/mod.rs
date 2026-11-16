@@ -699,11 +699,19 @@ pub fn unlock_session_only(
 /// Opens the vault silently from a remembered password (session or keyring).
 /// Never prompts; works offline once the vault has synced here. Returns true on
 /// success.
+///
+/// On Android a remembered password is only used after a fingerprint/PIN
+/// check in the UI ([`unlock_saved`]), so only the in-memory session counts here.
 pub fn auto_open(app: &crate::host::AppHandle, state: &AppState, vault: &Vault) -> bool {
+    open_saved(app, state, vault, cfg!(not(target_os = "android")))
+}
+
+/// Opens from the session password, or (if `use_keyring`) the remembered one.
+fn open_saved(app: &crate::host::AppHandle, state: &AppState, vault: &Vault, use_keyring: bool) -> bool {
     let session = app.state::<TinyLordSessions>();
     let password = session
         .get(&vault.id)
-        .or_else(|| keyring_get_password(&vault.id));
+        .or_else(|| use_keyring.then(|| keyring_get_password(&vault.id)).flatten());
     if let Some(pw) = password {
         if open_and_activate(app, state, vault, &username_of(vault), &pw, false).is_ok() {
             session.store(&vault.id, &pw);
@@ -711,6 +719,26 @@ pub fn auto_open(app: &crate::host::AppHandle, state: &AppState, vault: &Vault) 
         }
     }
     false
+}
+
+/// Whether a password is remembered for `id` (Android then offers a
+/// fingerprint unlock instead of typing it).
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn tinylord_has_remembered(id: String) -> Result<bool, String> {
+    Ok(keyring_get_password(&id).is_some())
+}
+
+/// Opens a vault with its remembered password. The UI calls this only after
+/// its biometric (or device PIN) check passed. Returns true on success.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn tinylord_unlock_saved(
+    app: crate::host::AppHandle,
+    state: crate::host::State<'_, AppState>,
+    id: String,
+) -> Result<bool, String> {
+    let settings = load_settings(&app)?;
+    let vault = settings.vaults.iter().find(|v| v.id == id).ok_or("No such vault")?;
+    Ok(open_saved(&app, &state, vault, true))
 }
 
 /// Unlocks a tinylord vault with an explicit sign-in, installing it as active.

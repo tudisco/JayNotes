@@ -410,6 +410,25 @@ export async function unlockVault(
   await activateActive();
 }
 
+/** True in the Android app (remembered passwords need a fingerprint/PIN). */
+export const isAndroid =
+  typeof navigator !== "undefined" && /Android/.test(navigator.userAgent);
+
+/**
+ * Android: after a fingerprint/PIN check, opens a hosted vault with its
+ * remembered password. Returns false if none is saved or it no longer works.
+ */
+export async function unlockWithSaved(id: string): Promise<boolean> {
+  const { authenticate } = await import("@tauri-apps/plugin-biometric");
+  await authenticate("Unlock your notes", {
+    title: "Unlock JayNotes",
+    allowDeviceCredential: true,
+  });
+  const ok = await invoke<boolean>("tinylord_unlock_saved", { id });
+  if (ok) await activateActive();
+  return ok;
+}
+
 /** Locks the active encrypted vault (clears the in-memory key). */
 export async function lockVault(id: string): Promise<void> {
   await invoke("lock_vault", { id });

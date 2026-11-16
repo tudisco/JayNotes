@@ -220,6 +220,10 @@ async fn dispatch(app: AppHandle, command: &str, a: Value) -> Result<Value, Stri
             )
             .await,
         ),
+        #[cfg(feature = "provider-tinylord")]
+        "tinylord_has_remembered" => out(providers::tinylord::tinylord_has_remembered(arg(&a, "id")?).await),
+        #[cfg(feature = "provider-tinylord")]
+        "tinylord_unlock_saved" => out(providers::tinylord::tinylord_unlock_saved(app.clone(), st(), arg(&a, "id")?).await),
         #[cfg(any(feature = "encryption", feature = "provider-tinylord"))]
         "vault_needs_unlock" => out(providers::unlock::vault_needs_unlock(app.clone(), arg(&a, "id")?).await),
         #[cfg(any(feature = "encryption", feature = "provider-tinylord"))]

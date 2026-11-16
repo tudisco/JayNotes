@@ -31,7 +31,7 @@ default = ["tauri-app", "provider-encrypted-db", "provider-encrypted-files", "pr
 # The Tauri desktop app (window, webview, plugins). Native front ends build
 # with `--no-default-features --features ffi,<providers>` instead and get the
 # same backend through the C API in `ffi.rs`; see `host.rs`.
-tauri-app = ["dep:tauri", "dep:tauri-plugin-opener", "dep:tauri-plugin-dialog", "dep:tauri-build"]
+tauri-app = ["dep:tauri", "dep:tauri-plugin-opener", "dep:tauri-plugin-dialog", "dep:tauri-build", "dep:tauri-plugin-biometric"]
 # The C API for native front ends (JayNotesMac): JSON in, JSON out, events
 # through a callback. Mutually exclusive with `tauri-app`.
 ffi = ["tokio/rt-multi-thread"]
@@ -93,6 +93,10 @@ diffy = { version = "0.5.2", optional = true }
 # No OS Trash on Android: deletes go to a hidden in-vault `.trash/` there.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 trash = "5"
+
+# Fingerprint/PIN gate for remembered passwords (mobile-only plugin).
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-biometric = { version = "2", optional = true }
 
 [dev-dependencies]
 wiremock = "0.6"

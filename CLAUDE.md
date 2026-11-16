@@ -26,6 +26,7 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 ## Android (Tauri mobile)
 - Build + install: `scripts/android-build.sh` (signed arm64 APK; sets SDK/NDK/JDK paths, rustup cargo ahead of Homebrew's, NDK ar/ranlib for vendored OpenSSL). Project in `src-tauri/gen/android` (committed); signing via gitignored `keystore.properties` → `~/.android/jaynotes-release.jks`.
 - HTTP: always build reqwest clients via `crate::http_client_builder()` (Android loads system CAs; rustls-platform-verifier is never JNI-initialized there). Backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) keep `<dataDir>/secrets` out of cloud backup.
+- Remembered TinyLord passwords on Android need a fingerprint/PIN: `auto_open` skips the keyring there; the locked pane calls `unlockWithSaved` (vault.ts → `tauri-plugin-biometric` authenticate → `tinylord_unlock_saved`). Plugin is an Android-only dep; its permission lives in `capabilities/mobile.json` (platforms: android).
 - `MainActivity.kt` pads the root view by system-bar + IME insets (edge-to-edge). Android-only Rust: `android_keyring.rs` (file-backed keyring store in app data — keyring crate has no Android backend), in-vault `.trash/` instead of the `trash` crate, `pick_vault` returns `<app_data>/Vaults` (no SAF folders).
 - Phone UI (≤700px): one pane at a time via `mobileShowList` (ui.ts) + a shallow-routing history entry (`page.state.note`) so system Back returns to the list; hover-only controls stay visible under `(hover: none)`.
 
