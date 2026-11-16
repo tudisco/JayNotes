@@ -58,6 +58,9 @@ pub struct Shared {
     pub client: Mutex<Option<Arc<TinyClient>>>,
     /// Poked by every local edit so the engine pushes promptly.
     pub kick: Notify,
+    /// Poked when the app returns to the foreground: drop the (possibly dead)
+    /// connection and reconnect now, skipping any backoff wait.
+    pub wake: Notify,
     pub emit: Emit,
     pub vault_id: String,
     status: Mutex<&'static str>,
@@ -70,6 +73,7 @@ impl Shared {
             index,
             client: Mutex::new(None),
             kick: Notify::new(),
+            wake: Notify::new(),
             emit,
             vault_id: vault_id.to_string(),
             status: Mutex::new("offline"),
@@ -195,8 +199,10 @@ pub async fn run(sh: Arc<Shared>, creds: Creds) {
             Err(_) => {}
         }
         sh.set_status("offline");
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(Duration::from_secs(30));
+        tokio::select! {
+            _ = tokio::time::sleep(backoff) => backoff = (backoff * 2).min(Duration::from_secs(30)),
+            _ = sh.wake.notified() => backoff = Duration::from_secs(1),
+        }
     }
 }
 
@@ -231,7 +237,11 @@ async fn session(sh: &Arc<Shared>, c: &Arc<TinyClient>, backoff: &mut Duration) 
     // the listing can slip past both. Events before that are covered by it.
     let mut up = 0;
     while up < COLLS.len() {
-        match rx.recv().await {
+        let msg = tokio::select! {
+            m = rx.recv() => m,
+            _ = sh.wake.notified() => return Err(TinyError::Network("app resumed".into())),
+        };
+        match msg {
             Some(Msg::Up) => up += 1,
             Some(Msg::Down(e)) => return Err(e),
             None => return Err(TinyError::Network("stream closed".into())),
@@ -247,6 +257,7 @@ async fn session(sh: &Arc<Shared>, c: &Arc<TinyClient>, backoff: &mut Duration) 
     loop {
         tokio::select! {
             _ = sh.kick.notified() => push(sh, c).await?,
+            _ = sh.wake.notified() => return Err(TinyError::Network("app resumed".into())),
             _ = tokio::time::sleep(Duration::from_secs(30)) => push(sh, c).await?,
             msg = rx.recv() => match msg {
                 Some(Msg::Change(coll, ev)) => pull(sh, c, coll, ev).await?,

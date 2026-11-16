@@ -176,6 +176,7 @@ async fn dispatch(app: AppHandle, command: &str, a: Value) -> Result<Value, Stri
         "switch_vault" => out(vaults::switch_vault(app.clone(), st(), arg(&a, "id")?).await),
         "list_providers" => out(providers::list_providers().await),
         "active_capabilities" => out(providers::active_capabilities(st()).await),
+        "resume_vault" => out(providers::resume_vault(st()).await),
         #[cfg(feature = "provider-encrypted-db")]
         "create_encrypted_vault" => out(
             providers::encrypted_db::create_encrypted_vault(

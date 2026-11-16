@@ -281,6 +281,10 @@ impl VaultHandle for TinyLordHandle {
         TinylordProvider::CAPS
     }
 
+    fn resume(&self) {
+        self.sh.wake.notify_one();
+    }
+
     fn scan_tree(&self) -> Result<TreeNode, String> {
         let mut root = TreeNode {
             name: self.db.clone(),

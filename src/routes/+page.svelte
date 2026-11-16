@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { get } from "svelte/store";
+  import { invoke } from "@tauri-apps/api/core";
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
   import Sidebar from "#lib/components/Sidebar.svelte";
@@ -24,6 +25,14 @@
     initIndexEvents();
     initAiOpenNote();
     window.addEventListener("keydown", onKeydown);
+    // Back in the foreground: a synced (TinyLord) vault reconnects right away
+    // instead of waiting to notice its connection died while asleep.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        invoke("resume_vault").catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     // Phone layout: opening a note (from any list) switches to the editor,
     // behind a history entry so Android's back gesture returns to the list.
     const unsubSel = selected.subscribe((s) => {
@@ -45,6 +54,7 @@
       unsubSel();
       unsubList();
       unsubChat();
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("keydown", onKeydown);
     };
   });

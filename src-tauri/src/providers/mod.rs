@@ -152,6 +152,9 @@ pub trait VaultProvider: Send + Sync {
 pub trait VaultHandle: Send + Sync {
     fn capabilities(&self) -> Capabilities;
 
+    /// The app came back to the foreground; a synced vault reconnects now.
+    fn resume(&self) {}
+
     fn scan_tree(&self) -> Result<TreeNode, String>;
     fn read_note(&self, rel: &str) -> Result<String, String>;
     fn write_note(&self, state: &AppState, rel: &str, content: &str) -> Result<(), String>;
@@ -374,6 +377,16 @@ pub async fn list_providers() -> Result<Vec<ProviderMeta>, String> {
     #[cfg(target_os = "android")]
     let metas = metas.into_iter().filter(|m| m.kind == "tinylord").collect();
     Ok(metas)
+}
+
+/// Called when the app returns to the foreground (phone unlocked, app
+/// switched back): lets a synced vault re-establish its connection at once.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub async fn resume_vault(state: crate::host::State<'_, AppState>) -> Result<(), String> {
+    if let Some(h) = state.active.lock().unwrap().as_deref() {
+        h.resume();
+    }
+    Ok(())
 }
 
 /// Capabilities of the currently open vault handle (or `None` when no vault is

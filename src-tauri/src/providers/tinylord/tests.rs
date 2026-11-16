@@ -1027,3 +1027,31 @@ async fn tinylord_real_two_devices_merge() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[tokio::test]
+async fn wake_skips_the_reconnect_backoff() {
+    // Login keeps failing (503), so the engine sits in its doubling backoff.
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/login"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&server)
+        .await;
+    let sh = Arc::new(shared(Store::open_in_memory()));
+    let creds = sync::Creds {
+        base: server.uri(),
+        db: "jaynotes".into(),
+        username: "jay".into(),
+        password: zeroize::Zeroizing::new("pw".into()),
+    };
+    let engine = tokio::spawn(sync::run(sh.clone(), creds));
+    let logins = || async { server.received_requests().await.unwrap().len() };
+
+    // Attempts at t=0 and t=1s; the next is due at t=3s.
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(logins().await, 2);
+    sh.wake.notify_one();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(logins().await, 3, "wake should retry at once");
+    engine.abort();
+}

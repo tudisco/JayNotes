@@ -105,6 +105,7 @@ pub fn run() {
             vaults::switch_vault,
             providers::list_providers,
             providers::active_capabilities,
+            providers::resume_vault,
             #[cfg(feature = "provider-encrypted-db")]
             providers::encrypted_db::create_encrypted_vault,
             #[cfg(feature = "provider-encrypted-files")]
