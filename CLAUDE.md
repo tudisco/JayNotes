@@ -20,6 +20,7 @@ Obsidian-style markdown notes app. Tauri 2.11 (Rust) + SvelteKit SPA (Svelte 5 r
 - `ai.rs` + `ai/` — agent loop (`ai_chat_send` streams AiEvent over ipc Channel: token/reasoning/toolCall/toolResult/permissionRequest/done/error), `ai/client.rs` (OpenAI-compatible SSE, think-tag splitter), `ai/tools.rs` (18 tools, ALL dispatch through the active handle; `Gate` helper = permission-gated deletes/moves), `ai/settings.rs` (masked key), `ai/revisions.rs` (undo snapshots; handle-backed `.revisions/` for encrypted vaults).
 - `host.rs` — what commands need from the host app (`AppHandle`, `State`, `Manager`, `Emitter`, `Channel`): Tauri's own types under `tauri-app`, look-alike stand-ins otherwise. Always import these via `crate::host`, never `tauri::` directly, and mark commands `#[cfg_attr(feature = "tauri-app", tauri::command)]`.
 - `ffi.rs` (feature `ffi`) — C API for native front ends (JayNotesMac): `jn_init(data_dir, ctx, on_event)` + `jn_call(command, args_json, ctx, done)` dispatching to the same commands by name with camelCase JSON args; AI stream arrives as `ai-event` events. Add new commands to its `dispatch` too.
+- `share.rs` — Android share sheet → notes: `MainActivity.kt` appends `{subject,text}` JSON lines to `<app_data>/share-inbox.jsonl`; `import_shared` (run on vault open + app visible) creates notes in the active vault, keeping items queued while none is open.
 - `pdf.rs` — markdown → comrak → Typst emitter → typst-pdf; fonts via typst-assets; `export_note_pdf`.
 
 ## Android (Tauri mobile)

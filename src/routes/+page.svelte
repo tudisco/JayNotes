@@ -8,7 +8,14 @@
   import EditorPane from "#lib/components/EditorPane.svelte";
   import QuickSwitcher from "#lib/components/QuickSwitcher.svelte";
   import ChatSidebar from "#lib/components/ChatSidebar.svelte";
-  import { initVault, newNote, selected, vaultError, vaultPath } from "#lib/stores/vault.ts";
+  import {
+    initVault,
+    newNote,
+    refreshTree,
+    selected,
+    vaultError,
+    vaultPath,
+  } from "#lib/stores/vault.ts";
   import { initIndexEvents } from "#lib/stores/indexEvents.ts";
   import { initAiOpenNote } from "#lib/stores/chat.ts";
   import {
@@ -30,8 +37,14 @@
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         invoke("resume_vault").catch(() => {});
+        importShared();
       }
     };
+    // Text shared from other apps (Android share sheet) waits in a queue
+    // until a vault is open; pick it up whenever one opens.
+    const unsubVault = vaultPath.subscribe((p) => {
+      if (p) importShared();
+    });
     document.addEventListener("visibilitychange", onVisible);
     // Phone layout: opening a note (from any list) switches to the editor,
     // behind a history entry so Android's back gesture returns to the list.
@@ -54,10 +67,23 @@
       unsubSel();
       unsubList();
       unsubChat();
+      unsubVault();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("keydown", onKeydown);
     };
   });
+
+  /** Turns queued shared text into notes and opens the last one. */
+  async function importShared(): Promise<void> {
+    try {
+      const created = await invoke<string[]>("import_shared");
+      if (created.length === 0) return;
+      await refreshTree();
+      selected.set({ path: created[created.length - 1], isDir: false });
+    } catch (e) {
+      vaultError.set(String(e));
+    }
+  }
 
   const isPhone = () => window.matchMedia("(max-width: 700px)").matches;
 

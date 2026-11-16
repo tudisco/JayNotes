@@ -8,6 +8,7 @@ mod host;
 mod index;
 mod pdf;
 mod providers;
+mod share;
 mod transfer;
 mod vault;
 mod vaults;
@@ -106,6 +107,7 @@ pub fn run() {
             providers::list_providers,
             providers::active_capabilities,
             providers::resume_vault,
+            share::import_shared,
             #[cfg(feature = "provider-encrypted-db")]
             providers::encrypted_db::create_encrypted_vault,
             #[cfg(feature = "provider-encrypted-files")]
